@@ -1,6 +1,9 @@
 package dev.oreui.components;
 
+import dev.oreui.api.SceneSize;
 import dev.oreui.components.declarative.DeclarativeView;
+import dev.oreui.components.scene.SceneInstance;
+import dev.oreui.components.scene.SceneModel;
 import dev.oreui.core.geom.Rect2f;
 import dev.oreui.theme.ButtonVariant;
 import org.junit.jupiter.api.Test;
@@ -79,5 +82,16 @@ class DeclarativeViewTest {
         tree.layout(new Rect2f(0f, 0f, 240f, 120f));
         assertTrue(first.bounds().width() > 0f);
         assertDoesNotThrow(() -> tree.renderForeground(new TestRenderContext()));
+    }
+
+    @Test
+    void htmlCssProducesSceneModel() {
+        SceneModel model = DeclarativeView.toScene(
+                "<panel><label>Hello</label><button>Go</button></panel>",
+                "panel { width: 200; height: 120; }", SceneSize.MEDIUM);
+        SceneInstance instance = model.instantiate(TestFixtures.context());
+
+        assertTrue(instance.tree().root().children().size() >= 1);
+        assertTrue(model.widgetCount() >= 2);
     }
 }

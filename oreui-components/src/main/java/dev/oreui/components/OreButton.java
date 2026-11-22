@@ -6,6 +6,7 @@ import dev.oreui.components.platform.TextMetrics;
 import dev.oreui.core.text.TextGeometry;
 import dev.oreui.core.text.TextMeasure;
 import dev.oreui.theme.ButtonVariant;
+import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
 import dev.oreui.theme.ControlState;
 import dev.oreui.theme.Space;
@@ -13,6 +14,9 @@ import dev.oreui.theme.StateStyle;
 import dev.oreui.theme.TypeRole;
 
 public final class OreButton extends OreInteractive {
+    private static final float HAIRLINE = Border.HAIRLINE.value();
+    private static final float THICK = Border.THICK.value();
+
     private final ButtonVariant variant;
     private final ControlSize size;
     private IText text;
@@ -44,23 +48,23 @@ public final class OreButton extends OreInteractive {
         if (variant != ButtonVariant.GHOST) {
             float faceTop = y + offset;
             float faceHeight = h - offset;
-            fill(ctx, state.background(), x + 1f, faceTop + 1f, w - 2f, faceHeight - 2f);
-            fill(ctx, state.bevelLight(), x + 1f, faceTop + 1f, w - 2f, 1f);
-            float bottomHighlight = y + h - 3f + offset;
-            float railTop = faceTop + 2f;
-            float railBottom = Math.min(y + h - 1f, bottomHighlight);
-            fill(ctx, state.bevelLight(), x + 1f, railTop, 1f, railBottom - railTop);
-            fill(ctx, state.bevelLight(), x + w - 2f, railTop, 1f, railBottom - railTop);
-            if (bottomHighlight < y + h - 1f) {
-                fill(ctx, state.bevelLight(), x + 1f, bottomHighlight, w - 2f, 1f);
+            fill(ctx, state.background(), x + HAIRLINE, faceTop + HAIRLINE, w - THICK, faceHeight - THICK);
+            fill(ctx, state.bevelLight(), x + HAIRLINE, faceTop + HAIRLINE, w - THICK, HAIRLINE);
+            float bottomHighlight = y + h - THICK - HAIRLINE + offset;
+            float railTop = faceTop + THICK;
+            float railBottom = Math.min(y + h - HAIRLINE, bottomHighlight);
+            fill(ctx, state.bevelLight(), x + HAIRLINE, railTop, HAIRLINE, railBottom - railTop);
+            fill(ctx, state.bevelLight(), x + w - THICK, railTop, HAIRLINE, railBottom - railTop);
+            if (bottomHighlight < y + h - HAIRLINE) {
+                fill(ctx, state.bevelLight(), x + HAIRLINE, bottomHighlight, w - THICK, HAIRLINE);
             }
             if (offset == 0 && state.lipHeight() > 0) {
-                fill(ctx, state.lip(), x + 1f, y + h - state.lipHeight(), w - 2f, state.lipHeight());
+                fill(ctx, state.lip(), x + HAIRLINE, y + h - state.lipHeight(), w - THICK, state.lipHeight());
             }
-            fill(ctx, ColorRole.BORDER_OUTER, x, faceTop, w, 1f);
-            fill(ctx, ColorRole.BORDER_OUTER, x, y + h - 1f, w, 1f);
-            fill(ctx, ColorRole.BORDER_OUTER, x, faceTop + 1f, 1f, faceHeight - 2f);
-            fill(ctx, ColorRole.BORDER_OUTER, x + w - 1f, faceTop + 1f, 1f, faceHeight - 2f);
+            fill(ctx, ColorRole.BORDER_OUTER, x, faceTop, w, HAIRLINE);
+            fill(ctx, ColorRole.BORDER_OUTER, x, y + h - HAIRLINE, w, HAIRLINE);
+            fill(ctx, ColorRole.BORDER_OUTER, x, faceTop + HAIRLINE, HAIRLINE, faceHeight - THICK);
+            fill(ctx, ColorRole.BORDER_OUTER, x + w - HAIRLINE, faceTop + HAIRLINE, HAIRLINE, faceHeight - THICK);
         } else {
             fill(ctx, state.background(), x, y, w, h);
         }
@@ -72,7 +76,7 @@ public final class OreButton extends OreInteractive {
         StateStyle state = context.theme().state(variant, state());
         TypeRole fontRole = variant == ButtonVariant.HERO ? TypeRole.TITLE : TypeRole.LABEL;
         float padding = context.theme().space(Space.XS);
-        float maxWidth = Math.max(1f, bounds().width() - padding * 2f);
+        float maxWidth = Math.max(Border.HAIRLINE.value(), bounds().width() - padding * Border.THICK.value());
         TextMeasure measure = value -> context.textMeasurer()
                 .measure(new LiteralText(value.toString()), fontRole, 0f).width();
         String clipped = TextGeometry.ellipsize(context.textSource().resolve(text), maxWidth, measure);
@@ -83,12 +87,12 @@ public final class OreButton extends OreInteractive {
                 .measure(new LiteralText(clipped), fontRole, 0f);
         float x = bounds().x() + (bounds().width() - metrics.width()) * 0.5f;
         int offset = state.offsetY();
-        float innerTop = bounds().y() + offset + 2f;
-        float innerBottom = Math.min(bounds().y() + bounds().height() - 1f,
-                bounds().y() + bounds().height() - 3f + offset);
-        float y = textCenterY(innerTop, Math.max(1f, innerBottom - innerTop), metrics);
+        float innerTop = bounds().y() + offset + Border.THICK.value();
+        float innerBottom = Math.min(bounds().y() + bounds().height() - Border.HAIRLINE.value(),
+                bounds().y() + bounds().height() - (Border.THICK.value() + Border.HAIRLINE.value()) + offset);
+        float y = textCenterY(innerTop, Math.max(Border.HAIRLINE.value(), innerBottom - innerTop), metrics);
         if (variant == ButtonVariant.HERO) {
-            textClipped(ctx, new LiteralText(clipped), x + 2f, y + 2f, fontRole,
+            textClipped(ctx, new LiteralText(clipped), x + Border.THICK.value(), y + Border.THICK.value(), fontRole,
                     ColorRole.TEXT_SHADOW, bounds());
         }
         textClipped(ctx, new LiteralText(clipped), x, y, fontRole, state.text(), bounds());
@@ -116,7 +120,7 @@ public final class OreButton extends OreInteractive {
     @Override
     protected void activate() {
         action.run();
-        context.sound().play(dev.oreui.theme.SoundRole.CLICK, 1f, 1f);
+        context.sound().play(dev.oreui.theme.SoundRole.CLICK, Border.HAIRLINE.value(), Border.HAIRLINE.value());
     }
 
     public ButtonVariant variant() {

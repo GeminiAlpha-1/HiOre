@@ -3,14 +3,16 @@ package dev.oreui.components;
 import dev.oreui.components.platform.IRenderContext;
 import dev.oreui.components.platform.IText;
 import dev.oreui.components.platform.TextMetrics;
+import dev.oreui.theme.SizeToken;
+import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
 import dev.oreui.theme.TypeRole;
 
 import java.util.List;
 
 public final class OreSegmentedControl extends OreInteractive {
-    private static final float BORDER = 1f;
-    private static final float LIP = 2f;
+    private static final float BORDER = Border.HAIRLINE.value();
+    private static final float LIP = Border.THICK.value();
 
     private final Orientation orientation;
     private final List<IText> labels;
@@ -21,9 +23,9 @@ public final class OreSegmentedControl extends OreInteractive {
         this.orientation = orientation;
         this.labels = List.copyOf(labels);
         if (orientation == Orientation.HORIZONTAL) {
-            style().width(180f).height(22f);
+            style().width(SizeToken.SLIDER_WIDTH.value()).height(SizeToken.PANEL_TITLE_H.value());
         } else {
-            style().width(22f).height(110f);
+            style().width(SizeToken.PANEL_TITLE_H.value()).height(SizeToken.VERTICAL_STRIP_HEIGHT.value());
         }
     }
 
@@ -43,8 +45,8 @@ public final class OreSegmentedControl extends OreInteractive {
             return false;
         }
         int index = orientation == Orientation.HORIZONTAL
-                ? (int) ((x - bounds().x()) / Math.max(1f, bounds().width() / labels.size()))
-                : (int) ((y - bounds().y()) / Math.max(1f, bounds().height() / labels.size()));
+                ? (int) ((x - bounds().x()) / Math.max(Border.HAIRLINE.value(), bounds().width() / labels.size()))
+                : (int) ((y - bounds().y()) / Math.max(Border.HAIRLINE.value(), bounds().height() / labels.size()));
         select(Math.max(0, Math.min(labels.size() - 1, index)));
         return true;
     }
@@ -61,7 +63,7 @@ public final class OreSegmentedControl extends OreInteractive {
         float w = bounds().width();
         float h = bounds().height();
         fill(ctx, ColorRole.SURFACE_SUNKEN, x, y, w, h);
-        fill(ctx, ColorRole.WELL_SHADOW, x, y, w, 2f);
+        fill(ctx, ColorRole.WELL_SHADOW, x, y, w, Border.THICK.value());
         fill(ctx, ColorRole.WELL_RIM, x, y + h - BORDER, w, BORDER);
         outline(ctx, ColorRole.BORDER_OUTER, x, y, w, h, BORDER);
         if (labels.isEmpty()) {
@@ -77,19 +79,19 @@ public final class OreSegmentedControl extends OreInteractive {
             if (i > 0) {
                 float lineX = orientation == Orientation.HORIZONTAL ? sx : x + BORDER;
                 float lineY = orientation == Orientation.HORIZONTAL ? y + BORDER : sy;
-                float lineW = orientation == Orientation.HORIZONTAL ? BORDER : w - BORDER * 2f;
-                float lineH = orientation == Orientation.HORIZONTAL ? h - BORDER * 2f : BORDER;
+                float lineW = orientation == Orientation.HORIZONTAL ? BORDER : w - BORDER * Border.THICK.value();
+                float lineH = orientation == Orientation.HORIZONTAL ? h - BORDER * Border.THICK.value() : BORDER;
                 fill(ctx, ColorRole.BORDER_OUTER, lineX, lineY, lineW, lineH);
             }
             if (i == selected) {
                 fill(ctx, ColorRole.SURFACE_RAISED_DEFAULT, sx + BORDER, sy + BORDER,
-                        sw - BORDER * 2f, sh - BORDER * 2f - LIP);
-                fill(ctx, ColorRole.BEVEL_LIGHT, sx + BORDER, sy + BORDER, sw - BORDER * 2f, BORDER);
-                fill(ctx, ColorRole.BEVEL_LIGHT, sx + BORDER, sy + BORDER, BORDER, sh - BORDER * 2f);
+                        sw - BORDER * Border.THICK.value(), sh - BORDER * Border.THICK.value() - LIP);
+                fill(ctx, ColorRole.BEVEL_LIGHT, sx + BORDER, sy + BORDER, sw - BORDER * Border.THICK.value(), BORDER);
+                fill(ctx, ColorRole.BEVEL_LIGHT, sx + BORDER, sy + BORDER, BORDER, sh - BORDER * Border.THICK.value());
                 fill(ctx, ColorRole.BEVEL_DARK, sx + BORDER, sy + sh - BORDER - LIP,
-                        sw - BORDER * 2f, BORDER);
+                        sw - BORDER * Border.THICK.value(), BORDER);
                 fill(ctx, ColorRole.ACCENT_LIP, sx + BORDER, sy + sh - BORDER - LIP,
-                        sw - BORDER * 2f, LIP);
+                        sw - BORDER * Border.THICK.value(), LIP);
             }
         }
         drawFocus(ctx);
@@ -108,11 +110,11 @@ public final class OreSegmentedControl extends OreInteractive {
             float y;
             if (orientation == Orientation.HORIZONTAL) {
                 x = bounds().x() + i * segment + (segment - metrics.width()) * 0.5f;
-                y = textCenterY(bounds().y() + 1f, Math.max(1f, bounds().height() - 2f), metrics);
+                y = textCenterY(bounds().y() + Border.HAIRLINE.value(), Math.max(Border.HAIRLINE.value(), bounds().height() - Border.THICK.value()), metrics);
             } else {
                 x = bounds().x() + (bounds().width() - metrics.width()) * 0.5f;
-                y = textCenterY(bounds().y() + i * segment + 1f,
-                        Math.max(1f, segment - 2f), metrics);
+                y = textCenterY(bounds().y() + i * segment + Border.HAIRLINE.value(),
+                        Math.max(Border.HAIRLINE.value(), segment - Border.THICK.value()), metrics);
             }
             text(ctx, labels.get(i), x, y, TypeRole.LABEL,
                     i == selected ? ColorRole.TEXT_PRIMARY : ColorRole.TEXT_MUTED);

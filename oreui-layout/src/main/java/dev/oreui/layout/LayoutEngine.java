@@ -28,6 +28,7 @@ public final class LayoutEngine {
     private float viewportY = Float.NaN;
     private float viewportWidth = Float.NaN;
     private float viewportHeight = Float.NaN;
+    private float measuredWidth = Float.NaN;
     private boolean autoSize;
     private int layoutCount;
 
@@ -40,6 +41,27 @@ public final class LayoutEngine {
 
     public LayoutNode root() {
         return root;
+    }
+
+    /**
+     * Measures the natural content height of the current root at a fixed width, ignoring any explicit
+     * root height. Used by estimated-height virtual lists (P26-7B); no frames are published.
+     */
+    public float measureHeight(float width) {
+        if (root == null) {
+            return 0f;
+        }
+        boolean needsRebuild = width != measuredWidth || structureChanged(root);
+        if (needsRebuild) {
+            rebuild(width, 0f);
+            root.style().width(Float.NaN);
+            root.style().height(Float.NaN);
+            refreshStyles(root, false, width, 0f);
+            measuredWidth = width;
+        }
+        tree.computeLayout(rootId,
+                new TaffySize<>(AvailableSpace.definite(width), AvailableSpace.maxContent()));
+        return tree.getLayout(rootId).size().height;
     }
 
     public void requestLayout() {

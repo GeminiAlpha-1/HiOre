@@ -4,7 +4,10 @@ import dev.oreui.components.platform.IRenderContext;
 import dev.oreui.components.platform.IText;
 import dev.oreui.components.platform.ITextInputHost;
 import dev.oreui.components.platform.TextMetrics;
+import dev.oreui.theme.SizeToken;
+import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
+import dev.oreui.theme.Space;
 import dev.oreui.theme.Motion;
 import dev.oreui.theme.TypeRole;
 
@@ -33,7 +36,7 @@ public final class OreTextField extends OreInteractive {
         if (inputHost != null) {
             inputHost.setMaxLength(maxLength);
         }
-        style().width(180f).height(20f);
+        style().width(SizeToken.SLIDER_WIDTH.value()).height(SizeToken.CONTROL_HEIGHT_MD.value());
     }
 
     public String text() {
@@ -233,7 +236,7 @@ public final class OreTextField extends OreInteractive {
         float x = bounds().x();
         float y = bounds().y();
         fill(ctx, ColorRole.SURFACE_SUNKEN, x, y, bounds().width(), bounds().height());
-        outline(ctx, ColorRole.BORDER_OUTER, x, y, bounds().width(), bounds().height(), 1f);
+        outline(ctx, ColorRole.BORDER_OUTER, x, y, bounds().width(), bounds().height(), Border.HAIRLINE.value());
         drawFocus(ctx);
     }
 
@@ -247,16 +250,16 @@ public final class OreTextField extends OreInteractive {
         IText display = new LiteralText(presented);
         ColorRole color = isEnabled() ? ColorRole.TEXT_PRIMARY : ColorRole.TEXT_DISABLED;
         TextMetrics metrics = context.textMeasurer().measure(display, TypeRole.BODY, 0f);
-        text(ctx, display, bounds().x() + 3f,
-                textCenterY(bounds().y() + 1f, Math.max(1f, bounds().height() - 2f), metrics),
+        text(ctx, display, bounds().x() + (Border.THICK.value() + Border.HAIRLINE.value()),
+                textCenterY(bounds().y() + Border.HAIRLINE.value(), Math.max(Border.HAIRLINE.value(), bounds().height() - Border.THICK.value()), metrics),
                 TypeRole.BODY, color);
         if (isFocused()) {
             float period = Motion.CARET_BLINK.millis() / 1000f;
-            if ((blinkElapsed % (period * 2f)) < period) {
+            if ((blinkElapsed % (period * Border.THICK.value())) < period) {
                 String before = presented.substring(0, caretPos + preedit.length());
-                float caretX = bounds().x() + 3f
+                float caretX = bounds().x() + (Border.THICK.value() + Border.HAIRLINE.value())
                         + context.textMeasurer().measure(new LiteralText(before), TypeRole.BODY, 0f).width();
-                fill(ctx, ColorRole.CARET, caretX, bounds().y() + 4f, 1f, 12f);
+                fill(ctx, ColorRole.CARET, caretX, bounds().y() + Space.XS.value(), Border.HAIRLINE.value(), Space.MD.value());
             }
         }
     }

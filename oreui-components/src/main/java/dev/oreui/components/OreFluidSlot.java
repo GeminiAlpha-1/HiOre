@@ -4,10 +4,13 @@ import dev.oreui.components.platform.IGameObjectRenderer;
 import dev.oreui.components.platform.IGameObjectRenderer.IFluidHandle;
 import dev.oreui.components.platform.IRenderContext;
 import dev.oreui.core.geom.Rect2f;
+import dev.oreui.theme.SizeToken;
+import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
+import dev.oreui.theme.Space;
 
 public final class OreFluidSlot extends OreWidget {
-    private static final float BORDER = 1f;
+    private static final float BORDER = Border.HAIRLINE.value();
     private static final float GAUGE_LONG = 0.4f;
     private static final float GAUGE_SHORT = 0.2f;
 
@@ -17,7 +20,7 @@ public final class OreFluidSlot extends OreWidget {
 
     public OreFluidSlot(ComponentContext context) {
         super(context);
-        style().width(18f).height(18f);
+        style().width(SizeToken.SLOT_STANDARD.value()).height(SizeToken.SLOT_STANDARD.value());
     }
 
     public IFluidHandle fluid() {
@@ -33,7 +36,7 @@ public final class OreFluidSlot extends OreWidget {
     }
 
     public void setLevel(float level) {
-        this.level = Math.max(0f, Math.min(1f, level));
+        this.level = Math.max(0f, Math.min(Border.HAIRLINE.value(), level));
     }
 
     @Override
@@ -43,33 +46,33 @@ public final class OreFluidSlot extends OreWidget {
         float w = bounds().width();
         float h = bounds().height();
         fill(ctx, ColorRole.SURFACE_SUNKEN, x, y, w, h);
-        fill(ctx, ColorRole.WELL_SHADOW, x, y, w, 2f);
+        fill(ctx, ColorRole.WELL_SHADOW, x, y, w, Border.THICK.value());
         fill(ctx, ColorRole.WELL_RIM, x, y + h - BORDER, w, BORDER);
         outline(ctx, ColorRole.BORDER_OUTER, x, y, w, h, BORDER);
 
         if (level > 0f) {
-            float inner = h - BORDER * 2f;
+            float inner = h - BORDER * Border.THICK.value();
             float fillHeight = inner * level;
             fill(ctx, ColorRole.PROGRESS_FILL, x + BORDER, y + h - BORDER - fillHeight,
-                    w - BORDER * 2f, fillHeight);
+                    w - BORDER * Border.THICK.value(), fillHeight);
             fill(ctx, ColorRole.PROGRESS_FILL_LIP, x + BORDER, y + h - BORDER - fillHeight,
-                    w - BORDER * 2f, BORDER);
+                    w - BORDER * Border.THICK.value(), BORDER);
         }
 
         IGameObjectRenderer renderer = context.gameObjectRenderer();
         if (renderer != null && fluid != null) {
-            fluidRect.set(x + BORDER, y + BORDER, w - BORDER * 2f, h - BORDER * 2f);
+            fluidRect.set(x + BORDER, y + BORDER, w - BORDER * Border.THICK.value(), h - BORDER * Border.THICK.value());
             renderer.submitFluid(fluid, fluidRect);
         }
 
         float gaugeX = x + BORDER;
-        float gaugeTop = y + BORDER + 1f;
-        float gaugeBottom = y + h - BORDER - 1f;
+        float gaugeTop = y + BORDER + Border.HAIRLINE.value();
+        float gaugeBottom = y + h - BORDER - Border.HAIRLINE.value();
         int ticks = 4;
         for (int i = 0; i <= ticks; i++) {
             float ty = gaugeBottom - (gaugeBottom - gaugeTop) * i / ticks;
-            float length = i == 0 || i == ticks ? 4f : 2f;
-            fill(ctx, ColorRole.BORDER_OUTER, gaugeX, ty, length, 1f);
+            float length = i == 0 || i == ticks ? Space.XS.value() : Border.THICK.value();
+            fill(ctx, ColorRole.BORDER_OUTER, gaugeX, ty, length, Border.HAIRLINE.value());
         }
     }
 

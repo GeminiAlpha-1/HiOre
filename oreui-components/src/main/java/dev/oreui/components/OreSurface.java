@@ -1,19 +1,44 @@
 package dev.oreui.components;
 
 import dev.oreui.components.platform.IRenderContext;
+import dev.oreui.components.render.OreCustomRender;
 import dev.oreui.core.geom.Insets;
 import dev.oreui.layout.LayoutStyle;
+import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
+import dev.oreui.theme.Space;
 
 public final class OreSurface extends OreWidget {
-    private final SurfaceVariant variant;
+    private static final float BORDER = Border.HAIRLINE.value();
+    private static final float THICK = Border.THICK.value();
+    private static final float PADDING = Space.MD.value();
+
+    private SurfaceVariant variant;
+    private OreCustomRender customRender;
 
     public OreSurface(ComponentContext context, SurfaceVariant variant) {
         super(context);
         this.variant = variant;
         style().direction(LayoutStyle.Direction.COLUMN);
-        style().padding(new Insets(12f, 12f, 12f, 12f));
-        style().gap(6f);
+        style().padding(new Insets(PADDING, PADDING, PADDING, PADDING));
+        style().gap(Space.XS.value() + Space.XXS.value());
+    }
+
+    /**
+     * Registers the business escape hatch. Drawing happens in the foreground after the panel itself,
+     * through the restricted {@link dev.oreui.components.render.CustomRenderContext} view.
+     */
+    public OreSurface setCustomRender(OreCustomRender render) {
+        this.customRender = render;
+        return this;
+    }
+
+    /**
+     * Switches the surface variant without rebuilding the tree (used by layout templates, P27).
+     */
+    public OreSurface setVariant(SurfaceVariant next) {
+        this.variant = next == null ? SurfaceVariant.PANEL : next;
+        return this;
     }
 
     @Override
@@ -26,20 +51,25 @@ public final class OreSurface extends OreWidget {
             case PANEL, CARD, TOOLBAR -> {
                 fill(ctx, variant == SurfaceVariant.PANEL ? ColorRole.SURFACE_BASE : ColorRole.SURFACE_CARD,
                         x, y, w, h);
-                outline(ctx, ColorRole.BORDER_OUTER, x, y, w, h, 1f);
-                fill(ctx, ColorRole.BEVEL_LIGHT, x + 1f, y + 1f, w - 2f, 1f);
-                fill(ctx, ColorRole.BEVEL_LIGHT, x + 1f, y + 1f, 1f, h - 2f);
-                fill(ctx, ColorRole.BEVEL_DARK, x + 1f, y + h - 2f, w - 2f, 1f);
-                fill(ctx, ColorRole.BEVEL_DARK, x + w - 2f, y + 1f, 1f, h - 2f);
+                outline(ctx, ColorRole.BORDER_OUTER, x, y, w, h, BORDER);
+                fill(ctx, ColorRole.BEVEL_LIGHT, x + BORDER, y + BORDER, w - THICK, BORDER);
+                fill(ctx, ColorRole.BEVEL_LIGHT, x + BORDER, y + BORDER, BORDER, h - THICK);
+                fill(ctx, ColorRole.BEVEL_DARK, x + BORDER, y + h - THICK, w - THICK, BORDER);
+                fill(ctx, ColorRole.BEVEL_DARK, x + w - THICK, y + BORDER, BORDER, h - THICK);
             }
             case WELL -> {
                 fill(ctx, ColorRole.SURFACE_SUNKEN, x, y, w, h);
-                fill(ctx, ColorRole.WELL_SHADOW, x, y, w, 2f);
-                fill(ctx, ColorRole.WELL_RIM, x, y + h - 1f, w, 1f);
-                outline(ctx, ColorRole.BORDER_OUTER, x, y, w, h, 1f);
+                fill(ctx, ColorRole.WELL_SHADOW, x, y, w, THICK);
+                fill(ctx, ColorRole.WELL_RIM, x, y + h - BORDER, w, BORDER);
+                outline(ctx, ColorRole.BORDER_OUTER, x, y, w, h, BORDER);
             }
         }
         super.renderBackground(ctx);
     }
 
+    @Override
+    public void renderForeground(IRenderContext ctx) {
+        customRender(ctx, customRender);
+        super.renderForeground(ctx);
+    }
 }

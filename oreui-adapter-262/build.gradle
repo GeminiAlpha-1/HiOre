@@ -10,6 +10,7 @@ dependencies {
 
     api project(':oreui-components')
     testImplementation "org.junit.jupiter:junit-jupiter:5.14.4"
+    testImplementation "com.tngtech.archunit:archunit-junit5:1.5.1"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher:1.14.4"
 }
 processResources {

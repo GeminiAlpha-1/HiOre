@@ -3,9 +3,12 @@ package dev.oreui.arch;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import dev.oreui.adapter262.fixture.AdapterInternalLeak;
+import dev.oreui.components.fixture.BareFloatWidget;
 import dev.oreui.components.fixture.ComponentsInternalLeak;
-import dev.oreui.components.internal.InternalRenderBridge;
+import dev.oreui.components.internal.InternalLeakTarget;
+import dev.oreui.consumertest.ConsumerComponentLeak;
 import dev.oreui.consumertest.ConsumerLeak;
+import dev.oreui.consumertest.ConsumerRenderLeak;
 import dev.oreui.consumertest.ConsumerSmoke;
 import dev.oreui.core.fixture.CoreAwtLeak;
 import dev.oreui.layout.LayoutModule;
@@ -43,8 +46,8 @@ class ArchRuleNegativeTest {
     }
 
     @Test
-    void componentsRejectsInternalAccess() {
-        JavaClasses classes = IMPORTER.importClasses(ComponentsInternalLeak.class, InternalRenderBridge.class);
+    void componentsRejectInternalAccess() {
+        JavaClasses classes = IMPORTER.importClasses(ComponentsInternalLeak.class, InternalLeakTarget.class);
         assertThrows(AssertionError.class,
                 () -> ModuleBoundaryTest.internalApiIsPackagePrivate.check(classes));
     }
@@ -57,15 +60,38 @@ class ArchRuleNegativeTest {
     }
 
     @Test
-    void consumerSmokeUsesOnlyApi() {
-        JavaClasses classes = IMPORTER.importClasses(ConsumerSmoke.class);
-        assertDoesNotThrow(() -> ModuleBoundaryTest.consumerUsesOnlyPublicApi.check(classes));
+    void consumerRejectsComponentsOutsideScene() {
+        JavaClasses classes = IMPORTER.importClasses(ConsumerComponentLeak.class);
+        assertThrows(AssertionError.class,
+                () -> ModuleBoundaryTest.consumerReachesComponentsOnlyThroughScene.check(classes));
+    }
+
+    @Test
+    void apiAndConsumerRejectRenderContext() {
+        JavaClasses classes = IMPORTER.importClasses(ConsumerRenderLeak.class);
+        assertThrows(AssertionError.class,
+                () -> ModuleBoundaryTest.apiAndConsumerMustNotTouchRenderContext.check(classes));
     }
 
     @Test
     void adapterRejectsInternalAccess() {
-        JavaClasses classes = IMPORTER.importClasses(AdapterInternalLeak.class, InternalRenderBridge.class);
+        JavaClasses classes = IMPORTER.importClasses(AdapterInternalLeak.class, InternalLeakTarget.class);
         assertThrows(AssertionError.class,
-                () -> ModuleBoundaryTest.adapterMustNotUseInternal.check(classes));
+                () -> ModuleBoundaryTest.adapterMustNotUseComponentsInternal.check(classes));
+    }
+
+    @Test
+    void publicWidgetConstructorsRejectBareFloat() {
+        JavaClasses classes = IMPORTER.importClasses(BareFloatWidget.class);
+        assertThrows(AssertionError.class,
+                () -> ModuleBoundaryTest.publicConstructorsAvoidBareFloatDimensions.check(classes));
+    }
+
+    @Test
+    void consumerSmokeUsesOnlyApi() {
+        JavaClasses classes = IMPORTER.importClasses(ConsumerSmoke.class);
+        assertDoesNotThrow(() -> ModuleBoundaryTest.consumerUsesOnlyPublicApi.check(classes));
+        assertDoesNotThrow(() -> ModuleBoundaryTest.consumerReachesComponentsOnlyThroughScene.check(classes));
+        assertDoesNotThrow(() -> ModuleBoundaryTest.apiAndConsumerMustNotTouchRenderContext.check(classes));
     }
 }

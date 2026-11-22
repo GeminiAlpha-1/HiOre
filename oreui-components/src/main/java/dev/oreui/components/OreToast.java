@@ -3,7 +3,10 @@ package dev.oreui.components;
 import dev.oreui.components.platform.IRenderContext;
 import dev.oreui.components.platform.IText;
 import dev.oreui.components.platform.TextMetrics;
+import dev.oreui.theme.SizeToken;
+import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
+import dev.oreui.theme.Space;
 import dev.oreui.theme.TypeRole;
 
 public final class OreToast extends OreWidget {
@@ -15,7 +18,7 @@ public final class OreToast extends OreWidget {
         super(context);
         this.text = text;
         this.severity = severity;
-        style().width(240f).height(36f);
+        style().width(SizeToken.TOAST_WIDTH.value()).height(SizeToken.TOAST_MIN_HEIGHT.value());
     }
 
     public void show(float seconds) {
@@ -24,6 +27,14 @@ public final class OreToast extends OreWidget {
 
     public float remaining() {
         return remaining;
+    }
+
+    public String key() {
+        return text.key();
+    }
+
+    public ToastSeverity severity() {
+        return severity;
     }
 
     @Override
@@ -37,12 +48,12 @@ public final class OreToast extends OreWidget {
             return;
         }
         fill(ctx, ColorRole.SURFACE_CARD, bounds().x(), bounds().y(), bounds().width(), bounds().height());
-        outline(ctx, ColorRole.BORDER_OUTER, bounds().x(), bounds().y(), bounds().width(), bounds().height(), 1f);
-        fill(ctx, ColorRole.BEVEL_LIGHT, bounds().x() + 5f, bounds().y() + 1f,
-                bounds().width() - 6f, 1f);
-        fill(ctx, ColorRole.BEVEL_DARK, bounds().x() + 5f, bounds().y() + bounds().height() - 2f,
-                bounds().width() - 6f, 1f);
-        fill(ctx, accent(), bounds().x() + 1f, bounds().y() + 1f, 4f, bounds().height() - 2f);
+        outline(ctx, ColorRole.BORDER_OUTER, bounds().x(), bounds().y(), bounds().width(), bounds().height(), Border.HAIRLINE.value());
+        fill(ctx, ColorRole.BEVEL_LIGHT, bounds().x() + (Space.XS.value() + Border.HAIRLINE.value()), bounds().y() + Border.HAIRLINE.value(),
+                bounds().width() - (Space.XS.value() + Space.XXS.value()), Border.HAIRLINE.value());
+        fill(ctx, ColorRole.BEVEL_DARK, bounds().x() + (Space.XS.value() + Border.HAIRLINE.value()), bounds().y() + bounds().height() - Border.THICK.value(),
+                bounds().width() - (Space.XS.value() + Space.XXS.value()), Border.HAIRLINE.value());
+        fill(ctx, accent(), bounds().x() + Border.HAIRLINE.value(), bounds().y() + Border.HAIRLINE.value(), Space.XS.value(), bounds().height() - Border.THICK.value());
     }
 
     @Override
@@ -51,8 +62,8 @@ public final class OreToast extends OreWidget {
             return;
         }
         TextMetrics metrics = context.textMeasurer().measure(text, TypeRole.LABEL, 0f);
-        text(ctx, text, bounds().x() + 10f,
-                textCenterY(bounds().y() + 1f, Math.max(1f, bounds().height() - 2f), metrics),
+        text(ctx, text, bounds().x() + (Space.SM.value() + Space.XXS.value()),
+                textCenterY(bounds().y() + Border.HAIRLINE.value(), Math.max(Border.HAIRLINE.value(), bounds().height() - Border.THICK.value()), metrics),
                 TypeRole.LABEL, ColorRole.TEXT_PRIMARY);
     }
 

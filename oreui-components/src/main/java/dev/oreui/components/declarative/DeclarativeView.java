@@ -9,17 +9,65 @@ import dev.oreui.components.OreLabel;
 import dev.oreui.components.OreSurface;
 import dev.oreui.components.OreWidget;
 import dev.oreui.components.SurfaceVariant;
+import dev.oreui.components.scene.SceneBuilder;
+import dev.oreui.components.scene.SceneModel;
+import dev.oreui.api.SceneSize;
 import dev.oreui.core.geom.Insets;
 import dev.oreui.layout.LayoutStyle;
+import dev.oreui.theme.SizeToken;
 import dev.oreui.theme.ButtonVariant;
 import dev.oreui.theme.TypeRole;
 
 import java.util.Map;
 
 public final class DeclarativeView {
-    private static final float DEFAULT_TEXT_WIDTH = 160f;
+    private static final float DEFAULT_TEXT_WIDTH = SizeToken.TAB_WIDTH_LG.value();
 
     private DeclarativeView() {
+    }
+
+    /**
+     * Optional input layer (P26-3): HTML/CSS is parsed into the same {@link SceneModel} the Java DSL
+     * produces, so both paths share one render/input implementation (ADR-21 / ADR-24).
+     */
+    public static SceneModel toScene(String html, String css, SceneSize size) {
+        HtmlNode document = HtmlParser.parse(html);
+        CssSheet sheet = CssSheet.parse(css);
+        SceneBuilder root = SceneBuilder.create(size);
+        for (HtmlNode child : document.children()) {
+            appendTo(root, child, sheet);
+        }
+        return root.build();
+    }
+
+    private static void appendTo(SceneBuilder builder, HtmlNode node, CssSheet sheet) {
+        String text = node.text().trim();
+        switch (node.tag()) {
+            case "label", "text" -> builder.label(text.isEmpty() ? " " : text);
+            case "button", "action" -> builder.button(text.isEmpty() ? "OK" : text, true, () -> {
+            });
+            case "panel" -> builder.surface(SurfaceVariant.PANEL,
+                    dev.oreui.theme.SizeToken.MODAL_W_MD, dev.oreui.theme.SizeToken.BADGE_HEIGHT,
+                    nested(node, sheet));
+            case "card", "surface" -> builder.surface(SurfaceVariant.CARD,
+                    dev.oreui.theme.SizeToken.MODAL_W_MD, dev.oreui.theme.SizeToken.BADGE_HEIGHT,
+                    nested(node, sheet));
+            case "row" -> builder.row(nested(node, sheet));
+            case "column" -> builder.column(nested(node, sheet));
+            default -> {
+                for (HtmlNode child : node.children()) {
+                    appendTo(builder, child, sheet);
+                }
+            }
+        }
+    }
+
+    private static SceneBuilder nested(HtmlNode node, CssSheet sheet) {
+        SceneBuilder inner = SceneBuilder.column();
+        for (HtmlNode child : node.children()) {
+            appendTo(inner, child, sheet);
+        }
+        return inner;
     }
 
     public static OreWidget build(String html, String css, ComponentContext context) {

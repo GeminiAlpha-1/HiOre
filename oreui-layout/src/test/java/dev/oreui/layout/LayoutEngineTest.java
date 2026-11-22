@@ -155,4 +155,41 @@ class LayoutEngineTest {
         assertEquals(10f, child.frame().x(), 0.5f);
         assertEquals(20f, child.frame().y(), 0.5f);
     }
+
+    @Test
+    void measureHeightReturnsNaturalContentHeight() {
+        LayoutNode root = new LayoutNode(new LayoutStyle().direction(LayoutStyle.Direction.COLUMN));
+        root.addChild(box(50f, 20f));
+        root.addChild(box(50f, 30f));
+        LayoutEngine engine = new LayoutEngine();
+        engine.setRoot(root);
+
+        assertEquals(50f, engine.measureHeight(200f), 0.5f);
+    }
+
+    @Test
+    void columnAutoHeightChildKeepsContentHeight() {
+        LayoutNode root = new LayoutNode(new LayoutStyle().direction(LayoutStyle.Direction.COLUMN));
+        LayoutNode child = new LayoutNode(new LayoutStyle().direction(LayoutStyle.Direction.COLUMN));
+        child.addChild(box(50f, 50f));
+        child.addChild(box(50f, 50f));
+        root.addChild(child);
+        LayoutEngine engine = new LayoutEngine();
+        engine.setRoot(root);
+        engine.compute(new Rect2f(0f, 0f, 200f, 120f));
+        assertEquals(100f, child.frame().height(), 0.5f);
+    }
+
+
+    @Test
+    void measureHeightOfNestedContent() {
+        LayoutNode root = new LayoutNode(new LayoutStyle().direction(LayoutStyle.Direction.COLUMN));
+        LayoutNode child = new LayoutNode(new LayoutStyle().direction(LayoutStyle.Direction.COLUMN));
+        child.addChild(box(50f, 100f));
+        child.addChild(box(50f, 100f));
+        root.addChild(child);
+        LayoutEngine engine = new LayoutEngine();
+        engine.setRoot(root);
+        assertEquals(200f, engine.measureHeight(200f), 0.5f);
+    }
 }

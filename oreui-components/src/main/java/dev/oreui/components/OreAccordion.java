@@ -5,7 +5,9 @@ import dev.oreui.components.platform.IText;
 import dev.oreui.components.platform.TextMetrics;
 import dev.oreui.core.geom.Rect2f;
 import dev.oreui.layout.LayoutStyle;
+import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
+import dev.oreui.theme.Space;
 import dev.oreui.theme.SizeToken;
 import dev.oreui.theme.TypeRole;
 
@@ -85,7 +87,7 @@ public final class OreAccordion extends OreWidget {
                 continue;
             }
             fill(ctx, ColorRole.SURFACE_CARD, area.x(), area.y(), area.width(), area.height());
-            outline(ctx, ColorRole.BORDER_OUTER, area.x(), area.y(), area.width(), area.height(), 1f);
+            outline(ctx, ColorRole.BORDER_OUTER, area.x(), area.y(), area.width(), area.height(), Border.HAIRLINE.value());
         }
         super.renderBackground(ctx);
     }
@@ -112,7 +114,7 @@ public final class OreAccordion extends OreWidget {
             super(context);
             this.title = title;
             style().height(SizeToken.TAB_HEIGHT.value());
-            style().width(180f);
+            style().width(SizeToken.SLIDER_WIDTH.value());
         }
 
         @Override
@@ -127,24 +129,24 @@ public final class OreAccordion extends OreWidget {
             float w = bounds().width();
             float h = bounds().height();
             fill(ctx, ColorRole.SURFACE_CARD, x, y, w, h);
-            fill(ctx, ColorRole.BORDER_OUTER, x, y, w, 1f);
-            fill(ctx, ColorRole.BORDER_OUTER, x, y + h - 1f, w, 1f);
-            fill(ctx, ColorRole.BORDER_OUTER, x, y, 1f, h);
-            fill(ctx, ColorRole.BORDER_OUTER, x + w - 1f, y, 1f, h);
-            fill(ctx, ColorRole.BEVEL_LIGHT, x + 1f, y + 1f, w - 2f, 1f);
+            fill(ctx, ColorRole.BORDER_OUTER, x, y, w, Border.HAIRLINE.value());
+            fill(ctx, ColorRole.BORDER_OUTER, x, y + h - Border.HAIRLINE.value(), w, Border.HAIRLINE.value());
+            fill(ctx, ColorRole.BORDER_OUTER, x, y, Border.HAIRLINE.value(), h);
+            fill(ctx, ColorRole.BORDER_OUTER, x + w - Border.HAIRLINE.value(), y, Border.HAIRLINE.value(), h);
+            fill(ctx, ColorRole.BEVEL_LIGHT, x + Border.HAIRLINE.value(), y + Border.HAIRLINE.value(), w - Border.THICK.value(), Border.HAIRLINE.value());
             drawFocus(ctx);
         }
 
         @Override
         public void renderForeground(IRenderContext ctx) {
             TextMetrics metrics = context.textMeasurer().measure(title, TypeRole.LABEL, 0f);
-            text(ctx, title, bounds().x() + 8f, textCenterY(bounds().y() + 1f, Math.max(1f, bounds().height() - 2f), metrics),
+            text(ctx, title, bounds().x() + Space.SM.value(), textCenterY(bounds().y() + Border.HAIRLINE.value(), Math.max(Border.HAIRLINE.value(), bounds().height() - Border.THICK.value()), metrics),
                     TypeRole.LABEL, ColorRole.TEXT_PRIMARY);
-            float cx = bounds().right() - 12f;
-            float iconTop = bounds().y() + (bounds().height() - 6f) * 0.5f;
-            fill(ctx, ColorRole.ICON_MUTED, cx, iconTop + 2f, 6f, 2f);
+            float cx = bounds().right() - Space.MD.value();
+            float iconTop = bounds().y() + (bounds().height() - (Space.XS.value() + Space.XXS.value())) * 0.5f;
+            fill(ctx, ColorRole.ICON_MUTED, cx, iconTop + Border.THICK.value(), (Space.XS.value() + Space.XXS.value()), Border.THICK.value());
             if (!expanded) {
-                fill(ctx, ColorRole.ICON_MUTED, cx + 2f, iconTop, 2f, 6f);
+                fill(ctx, ColorRole.ICON_MUTED, cx + Border.THICK.value(), iconTop, Border.THICK.value(), Space.XS.value() + Space.XXS.value());
             }
         }
     }

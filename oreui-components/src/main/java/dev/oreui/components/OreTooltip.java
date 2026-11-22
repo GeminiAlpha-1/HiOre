@@ -5,7 +5,10 @@ import dev.oreui.components.platform.IText;
 import dev.oreui.components.platform.TextMetrics;
 import dev.oreui.core.geom.Rect2f;
 import dev.oreui.layout.ViewportClamp;
+import dev.oreui.theme.SizeToken;
+import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
+import dev.oreui.theme.Space;
 import dev.oreui.theme.TypeRole;
 
 public final class OreTooltip extends OreWidget {
@@ -18,7 +21,7 @@ public final class OreTooltip extends OreWidget {
         super(context);
         this.text = text;
         this.placement = placement;
-        style().width(180f).height(26f);
+        style().width(SizeToken.SLIDER_WIDTH.value()).height(SizeToken.SLOT_LARGE.value());
     }
 
     public void setShown(boolean shown) {
@@ -31,19 +34,19 @@ public final class OreTooltip extends OreWidget {
         switch (placement) {
             case TOP -> {
                 x = anchor.x();
-                y = anchor.y() - bounds().height() - 4f;
+                y = anchor.y() - bounds().height() - Space.XS.value();
             }
             case RIGHT -> {
-                x = anchor.right() + 4f;
+                x = anchor.right() + Space.XS.value();
                 y = anchor.y();
             }
             case AUTO_CURSOR -> {
-                x = anchor.x() + 8f;
-                y = anchor.y() + 8f;
+                x = anchor.x() + Space.SM.value();
+                y = anchor.y() + Space.SM.value();
             }
             default -> {
                 x = anchor.x();
-                y = anchor.bottom() + 4f;
+                y = anchor.bottom() + Space.XS.value();
             }
         }
         popup.set(x, y, bounds().width(), bounds().height());
@@ -65,9 +68,9 @@ public final class OreTooltip extends OreWidget {
         }
         Rect2f area = area();
         fill(ctx, ColorRole.TOOLTIP_BG, area.x(), area.y(), area.width(), area.height());
-        outline(ctx, ColorRole.BORDER_OUTER, area.x(), area.y(), area.width(), area.height(), 1f);
-        outline(ctx, ColorRole.TOOLTIP_BORDER, area.x() + 1f, area.y() + 1f,
-                area.width() - 2f, area.height() - 2f, 1f);
+        outline(ctx, ColorRole.BORDER_OUTER, area.x(), area.y(), area.width(), area.height(), Border.HAIRLINE.value());
+        outline(ctx, ColorRole.TOOLTIP_BORDER, area.x() + Border.HAIRLINE.value(), area.y() + Border.HAIRLINE.value(),
+                area.width() - Border.THICK.value(), area.height() - Border.THICK.value(), Border.HAIRLINE.value());
     }
 
     @Override
@@ -77,8 +80,8 @@ public final class OreTooltip extends OreWidget {
         }
         Rect2f area = area();
         TextMetrics metrics = context.textMeasurer().measure(text, TypeRole.CAPTION, 0f);
-        text(ctx, text, area.x() + 6f,
-                textCenterY(area.y() + 2f, Math.max(1f, area.height() - 4f), metrics),
+        text(ctx, text, area.x() + (Space.XS.value() + Space.XXS.value()),
+                textCenterY(area.y() + Border.THICK.value(), Math.max(Border.HAIRLINE.value(), area.height() - Space.XS.value()), metrics),
                 TypeRole.CAPTION, ColorRole.TEXT_PRIMARY);
     }
 

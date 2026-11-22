@@ -41,6 +41,9 @@ loom {
             if (project.hasProperty('oruiShowcase')) {
                 vmArg "-Dorui.showcase=${project.property('oruiShowcase')}"
             }
+            if (project.hasProperty('oruiScene')) {
+                vmArg "-Dorui.scene=${project.property('oruiScene')}"
+            }
             if (project.hasProperty('oruiPage')) {
                 vmArg "-Dorui.page=${project.property('oruiPage')}"
             }
@@ -66,6 +69,11 @@ dependencies {
 
     implementation project(':oreui-adapter-262')
     implementation project(':oreui-core')
+
+    testImplementation sourceSets.client.output
+    testImplementation "org.junit.jupiter:junit-jupiter:5.14.4"
+    testImplementation "com.tngtech.archunit:archunit-junit5:1.5.1"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher:1.14.4"
 }
 
 processResources {

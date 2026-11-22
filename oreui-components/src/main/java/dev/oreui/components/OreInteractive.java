@@ -1,7 +1,9 @@
 package dev.oreui.components;
 
 import dev.oreui.components.platform.IRenderContext;
+import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
+import dev.oreui.theme.Space;
 import dev.oreui.theme.ControlState;
 
 public abstract class OreInteractive extends OreWidget {
@@ -43,6 +45,7 @@ public abstract class OreInteractive extends OreWidget {
         }
     }
 
+    @Override
     public boolean isFocused() {
         return focused;
     }
@@ -108,8 +111,8 @@ public abstract class OreInteractive extends OreWidget {
 
     protected void drawFocus(IRenderContext ctx) {
         if (focusRingVisible && focused && enabled) {
-            outline(ctx, ColorRole.FOCUS_RING, bounds().x() - 2f, bounds().y() - 2f,
-                    bounds().width() + 4f, bounds().height() + 4f, 2f);
+            outline(ctx, ColorRole.FOCUS_RING, bounds().x() - Border.THICK.value(), bounds().y() - Border.THICK.value(),
+                    bounds().width() + Space.XS.value(), bounds().height() + Space.XS.value(), Border.THICK.value());
         }
     }
 }

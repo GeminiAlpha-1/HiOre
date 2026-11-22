@@ -1,7 +1,10 @@
 package dev.oreui.components;
 
 import dev.oreui.components.platform.IRenderContext;
+import dev.oreui.theme.Space;
+import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
+import dev.oreui.theme.SizeToken;
 
 public final class OreSlider extends OreInteractive {
     private final SliderMode mode;
@@ -11,7 +14,7 @@ public final class OreSlider extends OreInteractive {
     public OreSlider(ComponentContext context, SliderMode mode) {
         super(context);
         this.mode = mode;
-        style().width(180f).height(20f);
+        style().width(SizeToken.SLIDER_WIDTH.value()).height(SizeToken.CONTROL_HEIGHT_MD.value());
     }
 
     public float value() {
@@ -19,7 +22,7 @@ public final class OreSlider extends OreInteractive {
     }
 
     public void setValue(float value) {
-        float clamped = Math.max(0f, Math.min(1f, value));
+        float clamped = Math.max(0f, Math.min(Border.HAIRLINE.value(), value));
         this.value = mode == SliderMode.DISCRETE_TICKS
                 ? Math.round(clamped * 10f) / 10f : clamped;
     }
@@ -70,7 +73,7 @@ public final class OreSlider extends OreInteractive {
     }
 
     private void updateValue(float mouseX) {
-        float ratio = (mouseX - bounds().x()) / Math.max(1f, bounds().width());
+        float ratio = (mouseX - bounds().x()) / Math.max(Border.HAIRLINE.value(), bounds().width());
         setValue(ratio);
     }
 
@@ -79,22 +82,25 @@ public final class OreSlider extends OreInteractive {
         float x = bounds().x();
         float y = bounds().y();
         float w = bounds().width();
-        float trackY = y + 7f;
-        float fillWidth = Math.max(0f, (w - 2f) * value);
+        float track = SizeToken.SLIDER_TRACK.value();
+        float knobW = SizeToken.SLIDER_KNOB_W.value();
+        float knobH = SizeToken.SLIDER_KNOB_H.value();
+        float trackY = y + (bounds().height() - track) * 0.5f;
+        float fillWidth = Math.max(0f, (w - Border.THICK.value()) * value);
 
-        fill(ctx, ColorRole.BORDER_OUTER, x, trackY, w, 6f);
-        fill(ctx, ColorRole.SLIDER_TRACK_HIGHLIGHT, x + 1f, trackY + 1f, w - 2f, 2f);
-        fill(ctx, ColorRole.SLIDER_TRACK, x + 1f, trackY + 3f, w - 2f, 2f);
-        fill(ctx, ColorRole.ACCENT_HIGHLIGHT, x + 1f, trackY + 1f, fillWidth, 2f);
-        fill(ctx, ColorRole.ACCENT_DEFAULT, x + 1f, trackY + 3f, fillWidth, 2f);
+        fill(ctx, ColorRole.BORDER_OUTER, x, trackY, w, track);
+        fill(ctx, ColorRole.SLIDER_TRACK_HIGHLIGHT, x + Border.HAIRLINE.value(), trackY + Border.HAIRLINE.value(), w - Border.THICK.value(), Border.THICK.value());
+        fill(ctx, ColorRole.SLIDER_TRACK, x + Border.HAIRLINE.value(), trackY + (Border.THICK.value() + Border.HAIRLINE.value()), w - Border.THICK.value(), Border.THICK.value());
+        fill(ctx, ColorRole.ACCENT_HIGHLIGHT, x + Border.HAIRLINE.value(), trackY + Border.HAIRLINE.value(), fillWidth, Border.THICK.value());
+        fill(ctx, ColorRole.ACCENT_DEFAULT, x + Border.HAIRLINE.value(), trackY + (Border.THICK.value() + Border.HAIRLINE.value()), fillWidth, Border.THICK.value());
 
 
-        float thumbX = x + (w - 14f) * value;
-        float thumbY = y + 3f;
-        fill(ctx, ColorRole.BORDER_OUTER, thumbX, thumbY, 14f, 14f);
-        fill(ctx, ColorRole.SLIDER_THUMB_HIGHLIGHT, thumbX + 1f, thumbY + 1f, 12f, 12f);
-        fill(ctx, ColorRole.SLIDER_KNOB, thumbX + 2f, thumbY + 2f, 10f, 9f);
-        fill(ctx, ColorRole.SLIDER_THUMB_SHADOW, thumbX + 1f, thumbY + 11f, 12f, 2f);
+        float thumbX = x + (w - knobW) * value;
+        float thumbY = y + (bounds().height() - knobH) * 0.5f;
+        fill(ctx, ColorRole.BORDER_OUTER, thumbX, thumbY, knobW, knobH);
+        fill(ctx, ColorRole.SLIDER_THUMB_HIGHLIGHT, thumbX + Border.HAIRLINE.value(), thumbY + Border.HAIRLINE.value(), knobW - Border.THICK.value(), knobH - Border.THICK.value());
+        fill(ctx, ColorRole.SLIDER_KNOB, thumbX + Border.THICK.value(), thumbY + Border.THICK.value(), knobW - Space.XS.value(), knobH - (Border.THICK.value() + Border.HAIRLINE.value()));
+        fill(ctx, ColorRole.SLIDER_THUMB_SHADOW, thumbX + Border.HAIRLINE.value(), thumbY + knobH - (Border.THICK.value() + Border.HAIRLINE.value()), knobW - Border.THICK.value(), Border.THICK.value());
         drawFocus(ctx);
     }
 }

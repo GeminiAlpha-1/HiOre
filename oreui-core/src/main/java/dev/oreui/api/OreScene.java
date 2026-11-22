@@ -1,5 +1,9 @@
 package dev.oreui.api;
 
+/**
+ * Minimal compile-time facade for third parties. Declarative construction only: no layout, update or
+ * render methods, because rendering belongs to the adapter host (P26-2 / ADR-24).
+ */
 public interface OreScene {
     OreScene label(String text);
 
@@ -16,12 +20,6 @@ public interface OreScene {
     OreScene itemSlot(int count, boolean damageable, int durability, int durabilityMax);
 
     OreScene itemGrid(int columns, int... counts);
-
-    void layout();
-
-    void update(float deltaSeconds);
-
-    void render();
 
     int widgetCount();
 }

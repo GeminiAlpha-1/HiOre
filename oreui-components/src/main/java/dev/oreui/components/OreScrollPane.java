@@ -1,20 +1,58 @@
 package dev.oreui.components;
 
 import dev.oreui.components.platform.IRenderContext;
+import dev.oreui.core.geom.Rect2f;
+import dev.oreui.layout.LayoutEngine;
+import dev.oreui.layout.LayoutStyle;
+import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
+import dev.oreui.theme.Motion;
+import dev.oreui.theme.SizeToken;
+import dev.oreui.theme.Space;
 
-
+/**
+ * Scroll container. Supports auto height/width content, draggable thumb, PageUp/PageDown and a
+ * 600 ms idle fade-out for the AUTO policy (P26-7B).
+ */
 public final class OreScrollPane extends OreWidget {
+    private static final float IDLE_SECONDS = Motion.SCROLLBAR_IDLE.millis() / 1000f;
+    private static final float FADE_SECONDS = Motion.BASE.millis() / 1000f;
+    private static final float SCROLLBAR_TRACK_W = SizeToken.SCROLLBAR_W.value();
+    private static final float SCROLLBAR_MIN_THUMB = SizeToken.SCROLLBAR_MIN_THUMB.value();
+    private static final float KEY_STEP = Space.XL.value() * Space.XS.value();
+
     private final OreWidget content;
     private final ScrollBarPolicy policy;
+    private final Rect2f thumb = new Rect2f();
+    private final LayoutEngine contentEngine = new LayoutEngine();
+    private boolean contentEngineReady;
     private float scrollY;
+    private float idle = IDLE_SECONDS + FADE_SECONDS;
+    private boolean draggingThumb;
+    private float dragOffset;
 
     public OreScrollPane(ComponentContext context, OreWidget content, ScrollBarPolicy policy) {
         super(context);
         this.content = content;
         this.policy = policy;
-        style().height(100f);
+        style().direction(LayoutStyle.Direction.COLUMN).height(SizeToken.SCROLL_HEIGHT.value());
         addChild(content);
+    }
+
+    @Override
+    public void syncFrames() {
+        super.syncFrames();
+        if (!contentEngineReady) {
+            contentEngine.setRoot(content.layoutNode());
+            contentEngineReady = true;
+        }
+        if (Float.isNaN(content.style().height())) {
+            float natural = contentEngine.measureHeight(Math.max(1f, bounds().width()));
+            if (natural > 0f && content.style().minHeight() != natural) {
+                content.style().minHeight(natural);
+                markDirty();
+            }
+        }
     }
 
     public OreWidget content() {
@@ -25,52 +63,178 @@ public final class OreScrollPane extends OreWidget {
         return scrollY;
     }
 
+    @Override
+    public boolean isFocusable() {
+        return true;
+    }
+
     public void scrollBy(float delta) {
-        float contentHeight = Math.max(content.bounds().height(), content.style().height());
+        float contentHeight = contentHeight();
         float max = Math.max(0f, contentHeight - bounds().height());
         scrollY = Math.max(0f, Math.min(max, scrollY + delta));
+        if (delta != 0f) {
+            wake();
+        }
     }
 
     @Override
     public boolean wheel(int delta) {
         float before = scrollY;
-        scrollBy(-delta * 20f);
+        scrollBy(-delta * KEY_STEP);
         return scrollY != before;
+    }
+
+    @Override
+    public boolean keyPressed(int key, int modifiers) {
+        float page = Math.max(Border.HAIRLINE.value(), bounds().height());
+        if (key == KeyCodes.PAGE_UP) {
+            scrollBy(-page);
+            return true;
+        }
+        if (key == KeyCodes.PAGE_DOWN) {
+            scrollBy(page);
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    public boolean pointerDown(float x, float y) {
+        if (!bounds().contains(x, y)) {
+            return false;
+        }
+        updateThumb();
+        if (thumb.contains(x, y)) {
+            draggingThumb = true;
+            dragOffset = y - thumb.y();
+        } else if (scrollbarVisible() && x >= bounds().right() - SCROLLBAR_TRACK_W) {
+            scrollThumbTo(y - thumb.height() * 0.5f);
+            draggingThumb = true;
+            dragOffset = thumb.height() * 0.5f;
+        } else {
+            return false;
+        }
+        wake();
+        return true;
+    }
+
+    @Override
+    public boolean pointerMove(float x, float y) {
+        if (!draggingThumb) {
+            return false;
+        }
+        scrollThumbTo(y - dragOffset);
+        wake();
+        return true;
+    }
+
+    @Override
+    public boolean pointerUp(float x, float y) {
+        if (!draggingThumb) {
+            return false;
+        }
+        draggingThumb = false;
+        return true;
+    }
+
+    @Override
+    public void update(float deltaSeconds) {
+        idle += deltaSeconds;
+        super.update(deltaSeconds);
     }
 
     @Override
     public void renderBackground(IRenderContext ctx) {
         fill(ctx, ColorRole.SURFACE_SUNKEN, bounds().x(), bounds().y(), bounds().width(), bounds().height());
-        outline(ctx, ColorRole.BORDER_OUTER, bounds().x(), bounds().y(), bounds().width(), bounds().height(), 1f);
+        outline(ctx, ColorRole.BORDER_OUTER, bounds().x(), bounds().y(), bounds().width(), bounds().height(), Border.HAIRLINE.value());
         ctx.pushClip(bounds());
-        ctx.pushTransform(0f, -scrollY, 1f);
+        ctx.pushTransform(0f, -scrollY, Border.HAIRLINE.value());
         try {
             content.renderBackground(ctx);
         } finally {
             ctx.popTransform();
             ctx.popClip();
         }
-        if (policy != ScrollBarPolicy.HIDDEN) {
-            float trackX = bounds().x() + bounds().width() - 4f;
-            fill(ctx, ColorRole.SCROLL_TRACK, trackX, bounds().y() + 1f, 4f, bounds().height() - 2f);
-            float ratio = content.bounds().height() <= bounds().height() ? 1f
-                    : bounds().height() / content.bounds().height();
-            float thumbH = Math.max(8f, (bounds().height() - 2f) * ratio);
-            float maxScroll = Math.max(1f, content.bounds().height() - bounds().height());
-            float thumbY = bounds().y() + 1f + (bounds().height() - 2f - thumbH) * (scrollY / maxScroll);
-            fill(ctx, ColorRole.SCROLL_THUMB, trackX, thumbY, 4f, thumbH);
+        float alpha = scrollbarAlpha();
+        if (alpha <= 0f) {
+            return;
+        }
+        updateThumb();
+        ctx.pushOpacity(alpha);
+        try {
+            float trackX = bounds().x() + bounds().width() - SCROLLBAR_TRACK_W - Border.HAIRLINE.value();
+            fill(ctx, ColorRole.SCROLL_TRACK, trackX, bounds().y() + Border.HAIRLINE.value(),
+                    SCROLLBAR_TRACK_W, bounds().height() - Border.THICK.value());
+            fill(ctx, draggingThumb ? ColorRole.SCROLL_THUMB_HOVER : ColorRole.SCROLL_THUMB,
+                    thumb.x(), thumb.y(), thumb.width(), thumb.height());
+        } finally {
+            ctx.popOpacity();
         }
     }
 
     @Override
     public void renderForeground(IRenderContext ctx) {
         ctx.pushClip(bounds());
-        ctx.pushTransform(0f, -scrollY, 1f);
+        ctx.pushTransform(0f, -scrollY, Border.HAIRLINE.value());
         try {
             content.renderForeground(ctx);
         } finally {
             ctx.popTransform();
             ctx.popClip();
         }
+    }
+
+    private void wake() {
+        idle = 0f;
+    }
+
+    private float scrollbarAlpha() {
+        if (policy == ScrollBarPolicy.ALWAYS) {
+            return Border.HAIRLINE.value();
+        }
+        if (policy == ScrollBarPolicy.HIDDEN || !scrollable()) {
+            return 0f;
+        }
+        float remaining = IDLE_SECONDS + FADE_SECONDS - idle;
+        return Math.max(0f, Math.min(Border.HAIRLINE.value(), remaining / FADE_SECONDS));
+    }
+
+    private boolean scrollbarVisible() {
+        return policy != ScrollBarPolicy.HIDDEN && scrollable();
+    }
+
+    private boolean scrollable() {
+        return contentHeight() > bounds().height() + 0.5f;
+    }
+
+    private float contentHeight() {
+        return Math.max(finite(content.bounds().height()), finite(content.style().height()));
+    }
+
+    private static float finite(float value) {
+        return Float.isNaN(value) || value <= 0f ? 0f : value;
+    }
+
+    private void updateThumb() {
+        float trackX = bounds().x() + bounds().width() - SCROLLBAR_TRACK_W - Border.HAIRLINE.value();
+        float trackTop = bounds().y() + Border.HAIRLINE.value();
+        float trackHeight = Math.max(Border.HAIRLINE.value(), bounds().height() - Border.THICK.value());
+        float contentHeight = contentHeight();
+        float ratio = contentHeight <= bounds().height() ? Border.HAIRLINE.value() : bounds().height() / contentHeight;
+        float thumbHeight = Math.max(SCROLLBAR_MIN_THUMB, trackHeight * ratio);
+        float maxScroll = Math.max(Border.HAIRLINE.value(), contentHeight - bounds().height());
+        float thumbY = trackTop + (trackHeight - thumbHeight) * (scrollY / maxScroll);
+        thumb.set(trackX, thumbY, SCROLLBAR_TRACK_W, thumbHeight);
+    }
+
+    private void scrollThumbTo(float thumbTop) {
+        updateThumb();
+        float trackTop = bounds().y() + Border.HAIRLINE.value();
+        float trackHeight = Math.max(Border.HAIRLINE.value(), bounds().height() - Border.THICK.value());
+        float contentHeight = contentHeight();
+        float maxScroll = Math.max(Border.HAIRLINE.value(), contentHeight - bounds().height());
+        float travel = Math.max(Border.HAIRLINE.value(), trackHeight - thumb.height());
+        float ratio = Math.max(0f, Math.min(Border.HAIRLINE.value(), (thumbTop - trackTop) / travel));
+        scrollY = ratio * maxScroll;
     }
 }

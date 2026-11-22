@@ -2,6 +2,7 @@ package dev.oreui.testmod;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.oreui.adapter262.Fabric26Pipelines;
+import dev.oreui.adapter262.OreGuiScale;
 import dev.oreui.api.OreUI;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -25,6 +26,7 @@ public final class OreUIGalleryClient implements ClientModInitializer {
     private static final boolean WORLD = Boolean.parseBoolean(System.getProperty("orui.world", "false"));
     private static final boolean V2 = Boolean.parseBoolean(System.getProperty("orui.v2", "false"));
     private static final boolean SHOWCASE = Boolean.parseBoolean(System.getProperty("orui.showcase", "false"));
+    private static final boolean SCENE = Boolean.parseBoolean(System.getProperty("orui.scene", "false"));
     private static final boolean RESIZE_TEST = Boolean.parseBoolean(System.getProperty("orui.resizeTest", "false"));
 
     private int ticks;
@@ -38,6 +40,10 @@ public final class OreUIGalleryClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        int guiScale = Integer.getInteger("orui.guiScale", 0);
+        if (guiScale > 0) {
+            OreGuiScale.setOverride(guiScale);
+        }
         Fabric26Pipelines.initialize();
         LOG.info("[oreui] testmod initialized ({}:{})", OreUI.MOD_ID, OreUI.VERSION);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -48,7 +54,10 @@ public final class OreUIGalleryClient implements ClientModInitializer {
                     openSmokeWorld(client, client.gui.screen());
                     LOG.info("[oreui] smoke world requested");
                 } else if (SMOKE) {
-                    if (SHOWCASE) {
+                    if (SCENE) {
+                        client.gui.setScreen(new OreSceneDemoScreen());
+                        LOG.info("[oreui] scene demo screen opened");
+                    } else if (SHOWCASE) {
                         client.gui.setScreen(new OreComponentShowcaseScreen());
                         LOG.info("[oreui] showcase screen opened");
                     } else {
@@ -58,17 +67,18 @@ public final class OreUIGalleryClient implements ClientModInitializer {
                     captureAt = ticks + 100;
                     stopAt = captureAt + 20;
                 } else {
-                    client.gui.setScreen(new OreComponentShowcaseScreen());
-                    LOG.info("[oreui] showcase screen opened at title");
+                    client.gui.setScreen(SCENE ? new OreSceneDemoScreen() : new OreComponentShowcaseScreen());
+                    LOG.info("[oreui] {} screen opened at title", SCENE ? "scene demo" : "showcase");
                 }
             }
             if (client.level != null && !galleryOpened) {
                 galleryOpened = true;
                 boolean useShowcase = SHOWCASE || !SMOKE;
-                client.gui.setScreen(useShowcase ? new OreComponentShowcaseScreen()
+                client.gui.setScreen(SCENE ? new OreSceneDemoScreen()
+                        : useShowcase ? new OreComponentShowcaseScreen()
                         : V2 ? new OreUIV2GalleryScreen() : new OreUIGalleryScreen());
                 LOG.info("[oreui] {} screen opened in world",
-                        useShowcase ? "showcase" : V2 ? "v2 gallery" : "gallery");
+                        SCENE ? "scene demo" : useShowcase ? "showcase" : V2 ? "v2 gallery" : "gallery");
                 if (SMOKE) {
                     captureAt = ticks + 20;
                     stopAt = captureAt + 40;

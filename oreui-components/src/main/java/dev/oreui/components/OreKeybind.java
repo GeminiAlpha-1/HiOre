@@ -4,11 +4,14 @@ import dev.oreui.components.platform.IKeybindBridge;
 import dev.oreui.components.platform.IRenderContext;
 import dev.oreui.components.platform.IText;
 import dev.oreui.components.platform.TextMetrics;
+import dev.oreui.theme.Space;
+import dev.oreui.theme.SizeToken;
+import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
 import dev.oreui.theme.TypeRole;
 
 public final class OreKeybind extends OreInteractive {
-    private static final float BORDER = 1f;
+    private static final float BORDER = Border.HAIRLINE.value();
 
     private final IKeybindBridge bridge;
     private final KeyConflictPolicy policy;
@@ -20,7 +23,7 @@ public final class OreKeybind extends OreInteractive {
         super(context);
         this.bridge = context.keybind();
         this.policy = policy;
-        style().height(20f);
+        style().height(SizeToken.CONTROL_HEIGHT_MD.value());
     }
 
     public int keyCode() {
@@ -73,11 +76,11 @@ public final class OreKeybind extends OreInteractive {
         ColorRole border = capturing ? ColorRole.FOCUS_RING
                 : conflict ? ColorRole.DANGER_DEFAULT : ColorRole.BORDER_OUTER;
         outline(ctx, border, bounds().x(), bounds().y(), bounds().width(), bounds().height(),
-                capturing ? 2f : BORDER);
-        fill(ctx, ColorRole.BEVEL_LIGHT, bounds().x() + 1f, bounds().y() + 1f,
-                bounds().width() - 2f, 1f);
-        fill(ctx, ColorRole.BEVEL_DARK, bounds().x() + 1f, bounds().y() + bounds().height() - 2f,
-                bounds().width() - 2f, 1f);
+                capturing ? Border.THICK.value() : BORDER);
+        fill(ctx, ColorRole.BEVEL_LIGHT, bounds().x() + Border.HAIRLINE.value(), bounds().y() + Border.HAIRLINE.value(),
+                bounds().width() - Border.THICK.value(), Border.HAIRLINE.value());
+        fill(ctx, ColorRole.BEVEL_DARK, bounds().x() + Border.HAIRLINE.value(), bounds().y() + bounds().height() - Border.THICK.value(),
+                bounds().width() - Border.THICK.value(), Border.HAIRLINE.value());
         drawFocus(ctx);
     }
 
@@ -85,13 +88,13 @@ public final class OreKeybind extends OreInteractive {
     public void renderForeground(IRenderContext ctx) {
         IText label = new LiteralText(capturing ? "…" : bridge.displayName(keyCode));
         TextMetrics metrics = context.textMeasurer().measure(label, TypeRole.LABEL, 0f);
-        text(ctx, label, bounds().x() + 6f,
-                bounds().y() + textCenterY(1f, Math.max(1f, bounds().height() - 2f), metrics),
+        text(ctx, label, bounds().x() + (Space.XS.value() + Space.XXS.value()),
+                bounds().y() + textCenterY(Border.HAIRLINE.value(), Math.max(Border.HAIRLINE.value(), bounds().height() - Border.THICK.value()), metrics),
                 TypeRole.LABEL, conflict ? ColorRole.DANGER_DEFAULT : ColorRole.TEXT_PRIMARY);
         if (conflict) {
             IText mark = new LiteralText("!");
-            text(ctx, mark, bounds().right() - 10f,
-                    bounds().y() + textCenterY(1f, Math.max(1f, bounds().height() - 2f), metrics),
+            text(ctx, mark, bounds().right() - (Space.SM.value() + Space.XXS.value()),
+                    bounds().y() + textCenterY(Border.HAIRLINE.value(), Math.max(Border.HAIRLINE.value(), bounds().height() - Border.THICK.value()), metrics),
                     TypeRole.LABEL, ColorRole.DANGER_DEFAULT);
         }
     }

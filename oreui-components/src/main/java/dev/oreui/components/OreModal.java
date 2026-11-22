@@ -4,7 +4,10 @@ import dev.oreui.components.platform.IRenderContext;
 import dev.oreui.components.platform.IText;
 import dev.oreui.components.platform.TextMetrics;
 import dev.oreui.core.geom.Rect2f;
+import dev.oreui.theme.SizeToken;
+import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
+import dev.oreui.theme.Space;
 import dev.oreui.theme.TypeRole;
 
 public final class OreModal extends OreWidget {
@@ -20,7 +23,8 @@ public final class OreModal extends OreWidget {
         this.title = title;
         this.body = body;
         this.modalSize = modalSize;
-        style().width(220f).height(modalSize == ModalSize.DIALOG_MD ? 140f : 100f);
+        style().width(modalSize.fullscreen() ? 0f : modalSize.width())
+                .height(modalSize.height());
     }
 
     public boolean isOpen() {
@@ -58,20 +62,21 @@ public final class OreModal extends OreWidget {
         if (!open) {
             return;
         }
-        Rect2f area = area();
+Rect2f area = area();
         fill(ctx, ColorRole.BACKDROP, area.x(), area.y(), area.width(), area.height());
-        float w = Math.min(220f, area.width() - 16f);
-        float h = Math.min(modalSize == ModalSize.FULLSCREEN ? area.height() - 16f : 100f, area.height() - 16f);
+        float w = modalSize.fullscreen()
+                ? area.width() - Space.LG.value() : Math.min(modalSize.width(), area.width() - Space.LG.value());
+        float h = Math.min(modalSize.height(), area.height() - Space.LG.value());
         float x = area.x() + (area.width() - w) * 0.5f;
         float y = area.y() + (area.height() - h) * 0.5f;
         fill(ctx, ColorRole.SURFACE_BASE, x, y, w, h);
-        outline(ctx, ColorRole.BORDER_OUTER, x, y, w, h, 1f);
-        fill(ctx, ColorRole.BEVEL_LIGHT, x + 1f, y + 1f, w - 2f, 1f);
-        fill(ctx, ColorRole.BEVEL_LIGHT, x + 1f, y + 1f, 1f, h - 2f);
-        fill(ctx, ColorRole.BEVEL_LIGHT, x + w - 2f, y + 1f, 1f, h - 2f);
-        fill(ctx, ColorRole.BEVEL_DARK, x + 1f, y + h - 2f, w - 2f, 1f);
-        fill(ctx, ColorRole.SURFACE_RAISED_DEFAULT, x + w - 70f, y + h - 26f, 60f, 18f);
-        outline(ctx, ColorRole.BORDER_OUTER, x + w - 70f, y + h - 26f, 60f, 18f, 1f);
+        outline(ctx, ColorRole.BORDER_OUTER, x, y, w, h, Border.HAIRLINE.value());
+        fill(ctx, ColorRole.BEVEL_LIGHT, x + Border.HAIRLINE.value(), y + Border.HAIRLINE.value(), w - Border.THICK.value(), Border.HAIRLINE.value());
+        fill(ctx, ColorRole.BEVEL_LIGHT, x + Border.HAIRLINE.value(), y + Border.HAIRLINE.value(), Border.HAIRLINE.value(), h - Border.THICK.value());
+        fill(ctx, ColorRole.BEVEL_LIGHT, x + w - Border.THICK.value(), y + Border.HAIRLINE.value(), Border.HAIRLINE.value(), h - Border.THICK.value());
+        fill(ctx, ColorRole.BEVEL_DARK, x + Border.HAIRLINE.value(), y + h - Border.THICK.value(), w - Border.THICK.value(), Border.HAIRLINE.value());
+        fill(ctx, ColorRole.SURFACE_RAISED_DEFAULT, x + w - (SizeToken.MODAL_OK_W.value() + Space.SM.value() + Space.XXS.value()), y + h - SizeToken.SLOT_LARGE.value(), SizeToken.MODAL_OK_W.value(), SizeToken.SLOT_STANDARD.value());
+        outline(ctx, ColorRole.BORDER_OUTER, x + w - (SizeToken.MODAL_OK_W.value() + Space.SM.value() + Space.XXS.value()), y + h - SizeToken.SLOT_LARGE.value(), SizeToken.MODAL_OK_W.value(), SizeToken.SLOT_STANDARD.value(), Border.HAIRLINE.value());
     }
 
     @Override
@@ -79,17 +84,19 @@ public final class OreModal extends OreWidget {
         if (!open) {
             return;
         }
-        Rect2f area = area();
-        float w = Math.min(220f, area.width() - 16f);
-        float h = Math.min(modalSize == ModalSize.FULLSCREEN ? area.height() - 16f : 100f, area.height() - 16f);
+Rect2f area = area();
+
+        float w = modalSize.fullscreen()
+                ? area.width() - Space.LG.value() : Math.min(modalSize.width(), area.width() - Space.LG.value());
+        float h = Math.min(modalSize.height(), area.height() - Space.LG.value());
         float modalX = area.x() + (area.width() - w) * 0.5f;
         float modalY = area.y() + (area.height() - h) * 0.5f;
-        text(ctx, title, modalX + 12f, modalY + 12f, TypeRole.TITLE, ColorRole.TEXT_PRIMARY);
-        text(ctx, body, modalX + 12f, modalY + 38f, TypeRole.BODY, ColorRole.TEXT_SECONDARY);
+        text(ctx, title, modalX + Space.MD.value(), modalY + Space.MD.value(), TypeRole.TITLE, ColorRole.TEXT_PRIMARY);
+        text(ctx, body, modalX + Space.MD.value(), modalY + SizeToken.MODAL_BODY_Y.value(), TypeRole.BODY, ColorRole.TEXT_SECONDARY);
         TextMetrics okMetrics = context.textMeasurer()
                 .measure(new LiteralText("OK"), TypeRole.LABEL, 0f);
-        float okX = modalX + w - 70f + (60f - okMetrics.width()) * 0.5f;
-        float okY = textCenterY(modalY + h - 26f, 18f, okMetrics);
+        float okX = modalX + w - (SizeToken.MODAL_OK_W.value() + Space.SM.value() + Space.XXS.value()) + (SizeToken.MODAL_OK_W.value() - okMetrics.width()) * 0.5f;
+        float okY = textCenterY(modalY + h - SizeToken.SLOT_LARGE.value(), SizeToken.SLOT_STANDARD.value(), okMetrics);
         text(ctx, new LiteralText("OK"), okX, okY, TypeRole.LABEL, ColorRole.TEXT_PRIMARY);
     }
 

@@ -1,7 +1,9 @@
 package dev.oreui.components;
 
 import dev.oreui.components.platform.IRenderContext;
+import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
+import dev.oreui.theme.SizeToken;
 
 public final class OreDivider extends OreWidget {
     private final Orientation orientation;
@@ -10,9 +12,9 @@ public final class OreDivider extends OreWidget {
         super(context);
         this.orientation = orientation;
         if (orientation == Orientation.HORIZONTAL) {
-            style().height(2f);
+            style().height(SizeToken.DIVIDER.value());
         } else {
-            style().width(2f);
+            style().width(SizeToken.DIVIDER.value());
         }
     }
 
@@ -20,12 +22,13 @@ public final class OreDivider extends OreWidget {
     public void renderBackground(IRenderContext ctx) {
         float x = bounds().x();
         float y = bounds().y();
+        float hairline = Border.HAIRLINE.value();
         if (orientation == Orientation.HORIZONTAL) {
-            fill(ctx, ColorRole.DIVIDER_DARK, x, y, bounds().width(), 1f);
-            fill(ctx, ColorRole.DIVIDER_LIGHT, x, y + 1f, bounds().width(), 1f);
+            fill(ctx, ColorRole.DIVIDER_DARK, x, y, bounds().width(), hairline);
+            fill(ctx, ColorRole.DIVIDER_LIGHT, x, y + hairline, bounds().width(), hairline);
         } else {
-            fill(ctx, ColorRole.DIVIDER_DARK, x, y, 1f, bounds().height());
-            fill(ctx, ColorRole.DIVIDER_LIGHT, x + 1f, y, 1f, bounds().height());
+            fill(ctx, ColorRole.DIVIDER_DARK, x, y, hairline, bounds().height());
+            fill(ctx, ColorRole.DIVIDER_LIGHT, x + hairline, y, hairline, bounds().height());
         }
     }
 }

@@ -3,32 +3,412 @@ package dev.oreui.components;
 import dev.oreui.components.platform.IRenderContext;
 import dev.oreui.components.platform.IText;
 import dev.oreui.components.platform.TextMetrics;
+import dev.oreui.core.text.TextGeometry;
+import dev.oreui.layout.LayoutStyle;
+import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
+import dev.oreui.theme.SizeToken;
+import dev.oreui.theme.Space;
 import dev.oreui.theme.TypeRole;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
+import java.util.function.IntConsumer;
 
 public final class OreTabs extends OreInteractive {
-    private final Orientation orientation;
-    private final List<IText> labels;
+    public enum TabPlacement {
+        TOP, BOTTOM, LEFT, RIGHT;
+
+        public boolean vertical() {
+            return this == LEFT || this == RIGHT;
+        }
+    }
+
+    public enum TabSizing {
+        EQUAL, AUTO, FIXED
+    }
+
+    public enum TabTextOrientation {
+        HORIZONTAL, VERTICAL
+    }
+
+    public record Tab(IText label, IconKey icon, boolean closeable) {
+        public Tab {
+            Objects.requireNonNull(label, "label");
+        }
+
+        public static Tab of(IText label) {
+            return new Tab(label, null, false);
+        }
+
+        public static Tab of(IText label, IconKey icon) {
+            return new Tab(label, icon, false);
+        }
+    }
+
+    public record TabMetrics(int width, int height, int iconSize, int gap) {
+        public TabMetrics {
+            if (width <= 0 || height <= 0) {
+                throw new IllegalArgumentException("tab width and height must be positive");
+            }
+            if (iconSize <= 0 || gap < 0) {
+                throw new IllegalArgumentException("icon size must be positive and gap non-negative");
+            }
+        }
+
+        public static TabMetrics fixed(int width, int height) {
+            return new TabMetrics(width, height, SizeToken.ICON_MD.value(), Space.XS.value());
+        }
+
+        public static TabMetrics fixed(SizeToken width, SizeToken height) {
+            return fixed(width.value(), height.value());
+        }
+
+        public TabMetrics withIconSize(SizeToken size) {
+            return new TabMetrics(width, height, size.value(), gap);
+        }
+
+        public TabMetrics withGap(Space space) {
+            return new TabMetrics(width, height, iconSize, space.value());
+        }
+    }
+
+    private static final int PAD_X = Space.SM.value();
+    private static final int PAD_Y = Space.XS.value();
+    private static final int CLOSE_SIZE = SizeToken.ICON_SM.value();
+    private static final int ADD_SIZE = SizeToken.CONTROL_HEIGHT_MD.value();
+    private static final int SCROLL_STEP = Space.XL.value();
+
+    private static final class Glyph {
+        private final LiteralText text;
+        private final TextMetrics metrics;
+
+        private Glyph(LiteralText text, TextMetrics metrics) {
+            this.text = text;
+            this.metrics = metrics;
+        }
+    }
+
+    private static final class Visual {
+        private String resolved = "\u0000";
+        private int naturalWidth;
+        private int naturalGlyphCount;
+        private int cachedLength = -1;
+        private boolean cachedCloseable;
+        private TabTextOrientation cachedOrientation;
+        private LiteralText display = new LiteralText("");
+        private TextMetrics displayMetrics;
+        private List<Glyph> glyphs = List.of();
+        private int iconSize;
+    }
+
+    private final TabPlacement placement;
+    private final List<Tab> tabs = new ArrayList<>();
+    private final List<Visual> visuals = new ArrayList<>();
+    private TabSizing sizing = TabSizing.EQUAL;
+    private TabTextOrientation textOrientation = TabTextOrientation.HORIZONTAL;
+    private TabMetrics metrics = new TabMetrics(SizeToken.TAB_WIDTH_MD.value(),
+            SizeToken.TAB_HEIGHT.value(), SizeToken.ICON_MD.value(), Space.XS.value());
+    private boolean scrollable = true;
+    private boolean addButtonVisible;
     private int selected;
+    private float scrollOffset;
+    private int hoveredTab = -1;
+    private boolean addHover;
+    private IntConsumer onSelect;
+    private IntConsumer onClose;
+    private Runnable onAdd;
 
     public OreTabs(ComponentContext context, Orientation orientation, List<IText> labels) {
+        this(context, orientation == Orientation.HORIZONTAL ? TabPlacement.TOP : TabPlacement.LEFT,
+                toTabs(labels));
+        scrollable = false;
+        sizing = TabSizing.EQUAL;
+    }
+
+    public OreTabs(ComponentContext context, TabPlacement placement, List<Tab> tabs) {
         super(context);
-        this.orientation = orientation;
-        this.labels = List.copyOf(labels);
-        style().width(orientation == Orientation.HORIZONTAL ? 180f : 22f);
-        style().height(orientation == Orientation.HORIZONTAL ? 22f : 110f);
+        this.placement = Objects.requireNonNull(placement, "placement");
+        this.tabs.addAll(Objects.requireNonNull(tabs, "tabs"));
+        style().direction(placement.vertical() ? LayoutStyle.Direction.ROW : LayoutStyle.Direction.COLUMN);
+        style().width(placement.vertical() ? metrics.width() : SizeToken.SLIDER_WIDTH.value())
+                .height(placement.vertical() ? SizeToken.VERTICAL_STRIP_HEIGHT.value() : metrics.height());
+    }
+
+    private static List<Tab> toTabs(List<IText> labels) {
+        List<Tab> result = new ArrayList<>(labels.size());
+        for (IText label : labels) {
+            result.add(Tab.of(label));
+        }
+        return result;
+    }
+
+    public TabPlacement placement() {
+        return placement;
     }
 
     public int selected() {
         return selected;
     }
 
-    public void select(int index) {
-        if (index >= 0 && index < labels.size()) {
-            selected = index;
+    public int tabCount() {
+        return tabs.size();
+    }
+
+    public Tab tab(int index) {
+        return tabs.get(index);
+    }
+
+    public List<Tab> tabs() {
+        return List.copyOf(tabs);
+    }
+
+    public TabSizing sizing() {
+        return sizing;
+    }
+
+    public TabTextOrientation textOrientation() {
+        return textOrientation;
+    }
+
+    public TabMetrics metrics() {
+        return metrics;
+    }
+
+    public void addTab(Tab tab) {
+        tabs.add(Objects.requireNonNull(tab, "tab"));
+        if (tabs.size() == 1) {
+            selected = 0;
         }
+        markDirty();
+    }
+
+    public void removeTab(int index) {
+        if (index < 0 || index >= tabs.size()) {
+            return;
+        }
+        tabs.remove(index);
+        if (tabs.isEmpty()) {
+            selected = 0;
+        } else if (selected >= tabs.size()) {
+            selected = tabs.size() - 1;
+        }
+        scrollOffset = 0f;
+        markDirty();
+    }
+
+    public void select(int index) {
+        if (index < 0 || index >= tabs.size() || index == selected) {
+            return;
+        }
+        selected = index;
+        markDirty();
+        if (onSelect != null) {
+            onSelect.accept(index);
+        }
+    }
+
+    public void setOnSelect(IntConsumer onSelect) {
+        this.onSelect = onSelect;
+    }
+
+    public void setOnClose(IntConsumer onClose) {
+        this.onClose = onClose;
+    }
+
+    public void setOnAdd(Runnable onAdd) {
+        this.onAdd = onAdd;
+    }
+
+    public void setCloseableAll(boolean closeable) {
+        for (int i = 0; i < tabs.size(); i++) {
+            Tab tab = tabs.get(i);
+            tabs.set(i, new Tab(tab.label(), tab.icon(), closeable));
+        }
+        markDirty();
+    }
+
+    public void setAddButtonVisible(boolean visible) {
+        this.addButtonVisible = visible;
+        markDirty();
+    }
+
+    public void setSizing(TabSizing sizing) {
+        this.sizing = Objects.requireNonNull(sizing, "sizing");
+        markDirty();
+    }
+
+    public void setTextOrientation(TabTextOrientation orientation) {
+        this.textOrientation = Objects.requireNonNull(orientation, "orientation");
+        markDirty();
+    }
+
+    public void setMetrics(TabMetrics metrics) {
+        this.metrics = Objects.requireNonNull(metrics, "metrics");
+        markDirty();
+    }
+
+    public void setTabWidth(SizeToken width) {
+        metrics = new TabMetrics(width.value(), metrics.height(), metrics.iconSize(), metrics.gap());
+        markDirty();
+    }
+
+    public void setTabHeight(SizeToken height) {
+        metrics = new TabMetrics(metrics.width(), height.value(), metrics.iconSize(), metrics.gap());
+        markDirty();
+    }
+
+    public void setScrollable(boolean scrollable) {
+        this.scrollable = scrollable;
+        markDirty();
+    }
+
+    public boolean scrollable() {
+        return scrollable;
+    }
+
+    public int hoveredTab() {
+        return hoveredTab;
+    }
+
+    @Override
+    public void syncFrames() {
+        super.syncFrames();
+        rebuild();
+    }
+
+    private int mainAxisLength() {
+        return Math.round(placement.vertical() ? bounds().height() : bounds().width());
+    }
+
+
+    private int addButtonLength() {
+        return addButtonVisible ? ADD_SIZE : 0;
+    }
+
+    private int availableLength() {
+        return Math.max(0, mainAxisLength() - addButtonLength());
+    }
+
+    private int tabLength(int index, int count) {
+        if (sizing == TabSizing.EQUAL) {
+            return count == 0 ? 0 : availableLength() / count;
+        }
+        if (sizing == TabSizing.FIXED) {
+            return placement.vertical() ? metrics.height() : metrics.width();
+        }
+        return autoLength(index);
+    }
+
+    private int autoLength(int index) {
+        Tab tab = tabs.get(index);
+        Visual visual = visuals.get(index);
+        int icon = tab.icon() == null ? 0 : metrics.iconSize();
+        int close = tab.closeable() ? CLOSE_SIZE + metrics.gap() : 0;
+        int line = TypeRole.LABEL.lineHeight();
+        if (textOrientation == TabTextOrientation.HORIZONTAL) {
+            return placement.vertical()
+                    ? line + PAD_Y * 2 + close
+                    : icon + (icon == 0 ? 0 : metrics.gap()) + visual.naturalWidth + PAD_X * 2 + close;
+        }
+        return placement.vertical()
+                ? visual.naturalGlyphCount * line + PAD_Y * 2 + close
+                : Math.max(icon, line) + PAD_X * 2 + close;
+    }
+
+    private int maxScroll(int total) {
+        return scrollable ? Math.max(0, total - availableLength()) : 0;
+    }
+
+    private void rebuild() {
+        int count = tabs.size();
+        while (visuals.size() < count) {
+            visuals.add(new Visual());
+        }
+        while (visuals.size() > count) {
+            visuals.remove(visuals.size() - 1);
+        }
+        for (int i = 0; i < count; i++) {
+            updateNatural(i);
+        }
+        int total = 0;
+        for (int i = 0; i < count; i++) {
+            int length = tabLength(i, count);
+            prepareVisual(i, length);
+            total += length;
+        }
+        int max = maxScroll(total);
+        if (count == 0) {
+            scrollOffset = 0f;
+        } else {
+            scrollOffset = Math.max(0f, Math.min(max, scrollOffset));
+        }
+    }
+
+    private void updateNatural(int index) {
+        Tab tab = tabs.get(index);
+        Visual visual = visuals.get(index);
+        String resolved = context.textSource().resolve(tab.label());
+        if (!resolved.equals(visual.resolved) || visual.cachedOrientation != textOrientation) {
+            visual.resolved = resolved;
+            visual.cachedOrientation = textOrientation;
+            visual.cachedLength = -1;
+            visual.naturalWidth = measureWidth(resolved);
+            visual.naturalGlyphCount = resolved.isEmpty() ? 0 : resolved.codePointCount(0, resolved.length());
+        }
+    }
+
+    private void prepareVisual(int index, int length) {
+        Tab tab = tabs.get(index);
+        Visual visual = visuals.get(index);
+        if (visual.cachedLength == length && visual.cachedCloseable == tab.closeable()) {
+            return;
+        }
+        visual.cachedLength = length;
+        visual.cachedCloseable = tab.closeable();
+        visual.iconSize = tab.icon() == null ? 0 : metrics.iconSize();
+        int close = tab.closeable() ? CLOSE_SIZE + metrics.gap() : 0;
+        if (textOrientation == TabTextOrientation.HORIZONTAL) {
+            int inline = visual.iconSize + (visual.iconSize == 0 ? 0 : metrics.gap());
+            int maxText = Math.max(0, length - PAD_X * 2 - inline - close);
+            String display = TextGeometry.ellipsize(visual.resolved, maxText, this::measureWidth);
+            visual.display = new LiteralText(display);
+            visual.displayMetrics = context.textMeasurer().measure(visual.display, TypeRole.LABEL, 0f);
+            visual.glyphs = List.of();
+        } else {
+            int line = TypeRole.LABEL.lineHeight();
+            int maxGlyphs = placement.vertical()
+                    ? Math.max(0, (length - PAD_Y * 2 - close) / line)
+                    : Math.max(0, (length - PAD_X * 2 - close) / line);
+            List<Glyph> glyphs = new ArrayList<>();
+            String text = visual.resolved;
+            for (int i = 0; i < text.length() && glyphs.size() < maxGlyphs; ) {
+                int cp = text.codePointAt(i);
+                int size = Character.charCount(cp);
+                LiteralText glyph = new LiteralText(text.substring(i, i + size));
+                glyphs.add(new Glyph(glyph, context.textMeasurer().measure(glyph, TypeRole.LABEL, 0f)));
+                i += size;
+            }
+            if (glyphs.size() < visual.naturalGlyphCount && !glyphs.isEmpty()) {
+                LiteralText ellipsis = new LiteralText(TextGeometry.ELLIPSIS);
+                glyphs.set(glyphs.size() - 1,
+                        new Glyph(ellipsis, context.textMeasurer().measure(ellipsis, TypeRole.LABEL, 0f)));
+            }
+            visual.glyphs = glyphs;
+            visual.displayMetrics = null;
+        }
+    }
+
+    private int measureWidth(CharSequence text) {
+        return context.textMeasurer().measure(new LiteralText(text.toString()), TypeRole.LABEL, 0f).width();
+    }
+
+    @Override
+    public boolean pointerMove(float x, float y) {
+        hoveredTab = indexAt(x, y);
+        addHover = isAddHovered(x, y);
+        return false;
     }
 
     @Override
@@ -36,51 +416,286 @@ public final class OreTabs extends OreInteractive {
         if (!isEnabled() || !contains(x, y)) {
             return false;
         }
-        int index = orientation == Orientation.HORIZONTAL
-                ? (int) ((x - bounds().x()) / Math.max(1f, bounds().width() / labels.size()))
-                : (int) ((y - bounds().y()) / Math.max(1f, bounds().height() / labels.size()));
-        select(Math.max(0, Math.min(labels.size() - 1, index)));
+        if (addButtonVisible && isAddHovered(x, y)) {
+            if (onAdd != null) {
+                onAdd.run();
+            }
+            return true;
+        }
+        int index = indexAt(x, y);
+        if (index < 0) {
+            return false;
+        }
+        if (tabs.get(index).closeable() && overClose(x, y, index)) {
+            if (onClose != null) {
+                onClose.accept(index);
+            }
+            return true;
+        }
+        select(index);
         return true;
     }
 
     @Override
+    public boolean keyPressed(int key, int modifiers) {
+        if (tabs.isEmpty() || !isEnabled()) {
+            return false;
+        }
+        int next = switch (key) {
+            case KeyCodes.LEFT, KeyCodes.UP -> selected - 1;
+            case KeyCodes.RIGHT, KeyCodes.DOWN -> selected + 1;
+            case KeyCodes.HOME -> 0;
+            case KeyCodes.END -> tabs.size() - 1;
+            default -> Integer.MIN_VALUE;
+        };
+        if (next == Integer.MIN_VALUE) {
+            return super.keyPressed(key, modifiers);
+        }
+        boolean horizontalKey = key == KeyCodes.LEFT || key == KeyCodes.RIGHT;
+        if (horizontalKey == placement.vertical()) {
+            return false;
+        }
+        select(Math.floorMod(next, tabs.size()));
+        return true;
+    }
+
+    @Override
+    public boolean wheel(int delta) {
+        if (!isEnabled() || tabs.isEmpty() || !scrollable) {
+            return false;
+        }
+        int count = tabs.size();
+        int total = 0;
+        for (int i = 0; i < count; i++) {
+            total += tabLength(i, count);
+        }
+        int max = maxScroll(total);
+        if (max <= 0) {
+            return false;
+        }
+        float before = scrollOffset;
+        scrollOffset = Math.max(0f, Math.min(max, scrollOffset - delta * SCROLL_STEP));
+        return scrollOffset != before;
+    }
+
+    @Override
     public void renderBackground(IRenderContext ctx) {
-        fill(ctx, ColorRole.SURFACE_CARD, bounds().x(), bounds().y(), bounds().width(), bounds().height());
-        outline(ctx, ColorRole.BORDER_OUTER, bounds().x(), bounds().y(), bounds().width(), bounds().height(), 1f);
-        fill(ctx, ColorRole.BEVEL_LIGHT, bounds().x() + 1f, bounds().y() + 1f,
-                bounds().width() - 2f, 1f);
-        fill(ctx, ColorRole.BEVEL_DARK, bounds().x() + 1f, bounds().y() + bounds().height() - 2f,
-                bounds().width() - 2f, 1f);
-        if (orientation == Orientation.HORIZONTAL) {
-            float tabWidth = bounds().width() / labels.size();
-            fill(ctx, ColorRole.ACCENT_DEFAULT, bounds().x() + selected * tabWidth,
-                    bounds().y() + bounds().height() - 2f, tabWidth, 2f);
-        } else {
-            float tabHeight = bounds().height() / labels.size();
-            fill(ctx, ColorRole.ACCENT_DEFAULT, bounds().x(), bounds().y() + selected * tabHeight, 2f, tabHeight);
+        int count = tabs.size();
+        int total = 0;
+        for (int i = 0; i < count; i++) {
+            total += tabLength(i, count);
+        }
+        int max = maxScroll(total);
+        scrollOffset = Math.max(0f, Math.min(max, scrollOffset));
+
+        float x = bounds().x();
+        float y = bounds().y();
+        float w = bounds().width();
+        float h = bounds().height();
+        fill(ctx, ColorRole.SURFACE_CARD, x, y, w, h);
+        outline(ctx, ColorRole.BORDER_OUTER, x, y, w, h, Border.HAIRLINE.value());
+        fill(ctx, ColorRole.BEVEL_LIGHT, x + Border.HAIRLINE.value(), y + Border.HAIRLINE.value(), w - Border.THICK.value(), Border.HAIRLINE.value());
+        fill(ctx, ColorRole.BEVEL_DARK, x + Border.HAIRLINE.value(), y + h - Border.THICK.value(), w - Border.THICK.value(), Border.HAIRLINE.value());
+
+        ctx.pushClip(bounds());
+        try {
+            int start = 0;
+            for (int i = 0; i < count; i++) {
+                int length = tabLength(i, count);
+                int viewStart = start - Math.round(scrollOffset);
+                if (i == selected) {
+                    fillSelected(ctx, viewStart, length);
+                } else if (i == hoveredTab) {
+                    fillTabHover(ctx, viewStart, length);
+                }
+                start += length;
+            }
+            if (addButtonVisible) {
+                fillAddHover(ctx);
+            }
+        } finally {
+            ctx.popClip();
         }
         drawFocus(ctx);
     }
 
     @Override
     public void renderForeground(IRenderContext ctx) {
-        for (int i = 0; i < labels.size(); i++) {
-            IText label = labels.get(i);
-            TextMetrics metrics = context.textMeasurer().measure(label, TypeRole.LABEL, 0f);
-            float x;
-            float y;
-            if (orientation == Orientation.HORIZONTAL) {
-                float tabWidth = bounds().width() / labels.size();
-                x = bounds().x() + i * tabWidth + (tabWidth - metrics.width()) * 0.5f;
-                y = textCenterY(bounds().y() + 1f, Math.max(1f, bounds().height() - 2f), metrics);
-            } else {
-                float tabHeight = bounds().height() / labels.size();
-                x = bounds().x() + 6f;
-                y = textCenterY(bounds().y() + i * tabHeight + 1f,
-                        Math.max(1f, tabHeight - 2f), metrics);
+        ctx.pushClip(bounds());
+        try {
+            int start = 0;
+            for (int i = 0; i < tabs.size(); i++) {
+                int length = tabLength(i, tabs.size());
+                int viewStart = start - Math.round(scrollOffset);
+                drawTab(ctx, i, viewStart, length);
+                start += length;
             }
-            text(ctx, label, x, y, TypeRole.LABEL,
-                    i == selected ? ColorRole.TEXT_PRIMARY : ColorRole.TEXT_MUTED);
+            if (addButtonVisible) {
+                drawAddButton(ctx);
+            }
+        } finally {
+            ctx.popClip();
         }
+    }
+
+    private void fillSelected(IRenderContext ctx, int start, int length) {
+        if (placement == TabPlacement.TOP) {
+            fill(ctx, ColorRole.ACCENT_DEFAULT, bounds().x() + start,
+                    bounds().y() + bounds().height() - Border.THICK.value(), length, Border.THICK.value());
+        } else if (placement == TabPlacement.BOTTOM) {
+            fill(ctx, ColorRole.ACCENT_DEFAULT, bounds().x() + start, bounds().y(), length, Border.THICK.value());
+        } else if (placement == TabPlacement.LEFT) {
+            fill(ctx, ColorRole.ACCENT_DEFAULT, bounds().x(), bounds().y() + start, Border.THICK.value(), length);
+        } else {
+            fill(ctx, ColorRole.ACCENT_DEFAULT, bounds().x() + bounds().width() - Border.THICK.value(),
+                    bounds().y() + start, Border.THICK.value(), length);
+        }
+    }
+
+    private void fillTabHover(IRenderContext ctx, int start, int length) {
+        if (placement.vertical()) {
+            fill(ctx, ColorRole.SURFACE_RAISED_HOVER, bounds().x() + Border.THICK.value(), bounds().y() + start,
+                    bounds().width() - Space.XS.value(), length);
+        } else {
+            fill(ctx, ColorRole.SURFACE_RAISED_HOVER, bounds().x() + start, bounds().y() + Border.THICK.value(),
+                    length, bounds().height() - Space.XS.value());
+        }
+    }
+
+    private void fillAddHover(IRenderContext ctx) {
+        if (addHover) {
+            fill(ctx, ColorRole.SURFACE_RAISED_HOVER, addSide(), addCrossStart(),
+                    addWidth(), addCrossLength());
+        }
+    }
+
+    private void drawTab(IRenderContext ctx, int index, int start, int length) {
+        Tab tab = tabs.get(index);
+        Visual visual = visuals.get(index);
+        ColorRole textColor = index == selected ? ColorRole.TEXT_PRIMARY : ColorRole.TEXT_MUTED;
+        ColorRole iconColor = index == selected ? ColorRole.ICON_PRIMARY : ColorRole.ICON_MUTED;
+        if (placement.vertical()) {
+            float x = bounds().x();
+            float y = bounds().y() + start;
+            float w = bounds().width();
+            float h = length;
+            if (visual.iconSize > 0) {
+                icon(ctx, tab.icon(), x + PAD_X, y + (h - visual.iconSize) * 0.5f,
+                        visual.iconSize, iconColor);
+            }
+            float textX = x + PAD_X + (visual.iconSize == 0 ? 0 : visual.iconSize + metrics.gap());
+            if (textOrientation == TabTextOrientation.HORIZONTAL) {
+                text(ctx, visual.display, textX, textCenterY(y, h, visual.displayMetrics),
+                        TypeRole.LABEL, textColor);
+            } else {
+                drawVertical(ctx, visual, x, w, y, h, textColor);
+            }
+            if (tab.closeable()) {
+                icon(ctx, OreIcons.CLOSE, x + w - PAD_X - CLOSE_SIZE,
+                        y + (h - CLOSE_SIZE) * 0.5f, CLOSE_SIZE, iconColor);
+            }
+        } else {
+            float x = bounds().x() + start;
+            float y = bounds().y();
+            float w = length;
+            float h = bounds().height();
+            float textX = x + PAD_X;
+            if (visual.iconSize > 0) {
+                icon(ctx, tab.icon(), textX, y + (h - visual.iconSize) * 0.5f,
+                        visual.iconSize, iconColor);
+                textX += visual.iconSize + metrics.gap();
+            }
+            if (textOrientation == TabTextOrientation.HORIZONTAL) {
+                text(ctx, visual.display, textX, textCenterY(y, h, visual.displayMetrics),
+                        TypeRole.LABEL, textColor);
+            } else {
+                drawVertical(ctx, visual, x, w, y, h, textColor);
+            }
+            if (tab.closeable()) {
+                icon(ctx, OreIcons.CLOSE, x + w - PAD_X - CLOSE_SIZE,
+                        y + (h - CLOSE_SIZE) * 0.5f, CLOSE_SIZE, iconColor);
+            }
+        }
+    }
+
+    private void drawVertical(IRenderContext ctx, Visual visual, float x, float width,
+                              float y, float height, ColorRole color) {
+        int line = TypeRole.LABEL.lineHeight();
+        int count = visual.glyphs.size();
+        float start = y + (height - count * line) * 0.5f;
+        for (int i = 0; i < count; i++) {
+            Glyph glyph = visual.glyphs.get(i);
+            float gx = x + (width - glyph.metrics.width()) * 0.5f;
+            text(ctx, glyph.text, gx, start + i * line, TypeRole.LABEL, color);
+        }
+    }
+
+    private void drawAddButton(IRenderContext ctx) {
+        icon(ctx, OreIcons.PLUS, addSide() + (addWidth() - CLOSE_SIZE) * 0.5f,
+                addCrossStart() + (addCrossLength() - CLOSE_SIZE) * 0.5f,
+                CLOSE_SIZE, ColorRole.ICON_MUTED);
+    }
+
+    private float addSide() {
+        return placement.vertical() ? bounds().x() : bounds().x() + availableLength();
+    }
+
+    private float addCrossStart() {
+        return placement.vertical() ? bounds().y() + availableLength() : bounds().y();
+    }
+
+    private float addWidth() {
+        return placement.vertical() ? bounds().width() : ADD_SIZE;
+    }
+
+    private float addCrossLength() {
+        return placement.vertical() ? ADD_SIZE : bounds().height();
+    }
+
+    private boolean isAddHovered(float x, float y) {
+        if (!addButtonVisible) {
+            return false;
+        }
+        if (placement.vertical()) {
+            return x >= bounds().x() && x <= bounds().x() + bounds().width()
+                    && y >= bounds().y() + availableLength()
+                    && y <= bounds().y() + availableLength() + ADD_SIZE;
+        }
+        return x >= bounds().x() + availableLength()
+                && x <= bounds().x() + availableLength() + ADD_SIZE
+                && y >= bounds().y() && y <= bounds().y() + bounds().height();
+    }
+
+    private boolean overClose(float x, float y, int index) {
+        int count = tabs.size();
+        int start = 0;
+        for (int i = 0; i < index; i++) {
+            start += tabLength(i, count);
+        }
+        int length = tabLength(index, count);
+        float main = placement.vertical() ? y - bounds().y() : x - bounds().x();
+        float cross = placement.vertical() ? x - bounds().x() : y - bounds().y();
+        float viewStart = start - scrollOffset;
+        float closeStart = viewStart + length - PAD_X - CLOSE_SIZE;
+        float crossLimit = placement.vertical() ? bounds().width() : bounds().height();
+        return main >= closeStart && main <= closeStart + CLOSE_SIZE
+                && cross >= 0f && cross <= crossLimit;
+    }
+
+    private int indexAt(float x, float y) {
+        if (!contains(x, y) || (addButtonVisible && isAddHovered(x, y))) {
+            return -1;
+        }
+        float main = (placement.vertical() ? y - bounds().y() : x - bounds().x()) + scrollOffset;
+        int count = tabs.size();
+        int start = 0;
+        for (int i = 0; i < count; i++) {
+            int length = tabLength(i, count);
+            if (main >= start && main < start + length) {
+                return i;
+            }
+            start += length;
+        }
+        return -1;
     }
 }

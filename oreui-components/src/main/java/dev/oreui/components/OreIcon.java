@@ -2,61 +2,41 @@ package dev.oreui.components;
 
 import dev.oreui.components.platform.IRenderContext;
 import dev.oreui.theme.ColorRole;
+import dev.oreui.theme.SizeToken;
+
+import java.util.Objects;
 
 public final class OreIcon extends OreWidget {
-    private static final int GRID = 8;
-    static final int[] CHECK = {
-            0b00000000, 0b00000001, 0b00000010, 0b00000100,
-            0b10001000, 0b01010000, 0b00100000, 0b00000000,
-    };
-    private static final int[] CHEVRON_DOWN = {
-            0b00000000, 0b00000000, 0b10000001, 0b01000010,
-            0b00100100, 0b00011000, 0b00000000, 0b00000000,
-    };
-    private static final int[] CLOSE = {
-            0b10000001, 0b01000010, 0b00100100, 0b00011000,
-            0b00011000, 0b00100100, 0b01000010, 0b10000001,
-    };
-    private static final int[] SEARCH = {
-            0b01110000, 0b10001000, 0b10001000, 0b10001000,
-            0b01111000, 0b00000100, 0b00000010, 0b00000001,
-    };
-    private static final int[] DOT = {
-            0b00000000, 0b00000000, 0b00111100, 0b00111100,
-            0b00111100, 0b00111100, 0b00000000, 0b00000000,
-    };
-
-    private final IconKind kind;
+    private final IconKey key;
     private final int size;
+    private final ColorRole color;
 
-    public OreIcon(ComponentContext context, IconKind kind, int size) {
+    public OreIcon(ComponentContext context, IconKey key, int size) {
+        this(context, key, size, ColorRole.ICON_PRIMARY);
+    }
+
+    public OreIcon(ComponentContext context, IconKey key, SizeToken size) {
+        this(context, key, size.value(), ColorRole.ICON_PRIMARY);
+    }
+
+    public OreIcon(ComponentContext context, IconKey key, int size, ColorRole color) {
         super(context);
-        this.kind = kind;
+        this.key = Objects.requireNonNull(key, "key");
         this.size = size;
+        this.color = Objects.requireNonNull(color, "color");
         style().width(size).height(size);
+    }
+
+    public IconKey key() {
+        return key;
+    }
+
+    public int size() {
+        return size;
     }
 
     @Override
     public void renderBackground(IRenderContext ctx) {
-        int cell = Math.max(1, size / GRID);
-        float iconSize = (float) cell * GRID;
-        float originX = Math.round(bounds().x() + (bounds().width() - iconSize) * 0.5f);
-        float originY = Math.round(bounds().y() + (bounds().height() - iconSize) * 0.5f);
-        int[] rows = switch (kind) {
-            case CHECK -> CHECK;
-            case CHEVRON_DOWN -> CHEVRON_DOWN;
-            case CLOSE -> CLOSE;
-            case SEARCH -> SEARCH;
-            case DOT -> DOT;
-        };
-        for (int row = 0; row < GRID; row++) {
-            int bits = rows[row];
-            for (int col = 0; col < GRID; col++) {
-                if ((bits & (1 << (GRID - 1 - col))) != 0) {
-                    fill(ctx, ColorRole.ICON_PRIMARY, originX + col * cell,
-                            originY + row * cell, cell, cell);
-                }
-            }
-        }
+        icon(ctx, key, bounds().x(), bounds().y(), size, color);
     }
 }

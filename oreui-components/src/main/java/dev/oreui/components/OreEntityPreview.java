@@ -4,12 +4,14 @@ import dev.oreui.components.platform.IGameObjectRenderer;
 import dev.oreui.components.platform.IGameObjectRenderer.IEntityHandle;
 import dev.oreui.components.platform.IRenderContext;
 import dev.oreui.core.geom.Rect2f;
+import dev.oreui.theme.SizeToken;
+import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
 
 public final class OreEntityPreview extends OreWidget {
     private static final float DAMPING = 0.15f;
     private static final float DRAG_SENSITIVITY = 0.5f;
-    private static final float BORDER = 1f;
+    private static final float BORDER = Border.HAIRLINE.value();
 
     private final Rect2f entityRect = new Rect2f();
     private IEntityHandle entity;
@@ -22,7 +24,7 @@ public final class OreEntityPreview extends OreWidget {
 
     public OreEntityPreview(ComponentContext context) {
         super(context);
-        style().width(40f).height(40f);
+        style().width(SizeToken.ENTITY_PREVIEW.value()).height(SizeToken.ENTITY_PREVIEW.value());
     }
 
     public IEntityHandle entity() {
@@ -95,13 +97,13 @@ public final class OreEntityPreview extends OreWidget {
         float w = bounds().width();
         float h = bounds().height();
         fill(ctx, ColorRole.SURFACE_SUNKEN, x, y, w, h);
-        fill(ctx, ColorRole.WELL_SHADOW, x, y, w, 2f);
+        fill(ctx, ColorRole.WELL_SHADOW, x, y, w, Border.THICK.value());
         fill(ctx, ColorRole.WELL_RIM, x, y + h - BORDER, w, BORDER);
         outline(ctx, ColorRole.BORDER_OUTER, x, y, w, h, BORDER);
 
         IGameObjectRenderer renderer = context.gameObjectRenderer();
         if (renderer != null && entity != null) {
-            entityRect.set(x + BORDER, y + BORDER, w - BORDER * 2f, h - BORDER * 2f);
+            entityRect.set(x + BORDER, y + BORDER, w - BORDER * Border.THICK.value(), h - BORDER * Border.THICK.value());
             renderer.submitEntity(entity, entityRect, yaw, pitch);
         }
     }

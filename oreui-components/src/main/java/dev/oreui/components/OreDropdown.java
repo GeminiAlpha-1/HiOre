@@ -3,7 +3,10 @@ package dev.oreui.components;
 import dev.oreui.components.platform.IRenderContext;
 import dev.oreui.components.platform.IText;
 import dev.oreui.components.platform.TextMetrics;
+import dev.oreui.theme.SizeToken;
+import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
+import dev.oreui.theme.Space;
 import dev.oreui.theme.TypeRole;
 
 import java.util.List;
@@ -31,7 +34,7 @@ public final class OreDropdown extends OreInteractive {
         super(context);
         this.dropdownSize = dropdownSize;
         this.items = List.copyOf(items);
-        style().height(dropdownSize == DropdownSize.COMPACT ? 16f : 20f);
+        style().height(dropdownSize == DropdownSize.COMPACT ? Space.LG.value() : SizeToken.CONTROL_HEIGHT_MD.value());
     }
 
     public int selected() {
@@ -96,7 +99,7 @@ public final class OreDropdown extends OreInteractive {
 
     private void positionPopup() {
         popup.layoutNode().frame().set(bounds().x(), bounds().bottom(),
-                bounds().width(), items.size() * 18f + 2f);
+                bounds().width(), items.size() * SizeToken.SLOT_STANDARD.value() + Border.THICK.value());
     }
 
     @Override
@@ -116,18 +119,18 @@ public final class OreDropdown extends OreInteractive {
     @Override
     public void renderBackground(IRenderContext ctx) {
         fill(ctx, ColorRole.SURFACE_CARD, bounds().x(), bounds().y(), bounds().width(), bounds().height());
-        outline(ctx, ColorRole.BORDER_OUTER, bounds().x(), bounds().y(), bounds().width(), bounds().height(), 1f);
-        fill(ctx, ColorRole.BEVEL_LIGHT, bounds().x() + 1f, bounds().y() + 1f, bounds().width() - 2f, 1f);
-        fill(ctx, ColorRole.BEVEL_DARK, bounds().x() + 1f, bounds().y() + bounds().height() - 1f,
-                bounds().width() - 2f, 1f);
-        float arrowX = Math.round(bounds().x() + bounds().width() - 18f);
+        outline(ctx, ColorRole.BORDER_OUTER, bounds().x(), bounds().y(), bounds().width(), bounds().height(), Border.HAIRLINE.value());
+        fill(ctx, ColorRole.BEVEL_LIGHT, bounds().x() + Border.HAIRLINE.value(), bounds().y() + Border.HAIRLINE.value(), bounds().width() - Border.THICK.value(), Border.HAIRLINE.value());
+        fill(ctx, ColorRole.BEVEL_DARK, bounds().x() + Border.HAIRLINE.value(), bounds().y() + bounds().height() - Border.HAIRLINE.value(),
+                bounds().width() - Border.THICK.value(), Border.HAIRLINE.value());
+        float arrowX = Math.round(bounds().x() + bounds().width() - SizeToken.SLOT_STANDARD.value());
         float arrowY = Math.round(bounds().y() + (bounds().height() - ICON_GRID) * 0.5f);
         int[] arrow = open ? CHEVRON_UP : CHEVRON_DOWN;
         for (int row = 0; row < ICON_GRID; row++) {
             int bits = arrow[row];
             for (int col = 0; col < ICON_GRID; col++) {
                 if ((bits & (1 << (ICON_GRID - 1 - col))) != 0) {
-                    fill(ctx, ColorRole.ICON_PRIMARY, arrowX + col, arrowY + row, 1f, 1f);
+                    fill(ctx, ColorRole.ICON_PRIMARY, arrowX + col, arrowY + row, Border.HAIRLINE.value(), Border.HAIRLINE.value());
                 }
             }
         }
@@ -138,8 +141,8 @@ public final class OreDropdown extends OreInteractive {
     public void renderForeground(IRenderContext ctx) {
         IText trigger = selected >= 0 ? items.get(selected) : new LiteralText("Select…");
         TextMetrics metrics = context.textMeasurer().measure(trigger, TypeRole.LABEL, 0f);
-        text(ctx, trigger, bounds().x() + 5f,
-                bounds().y() + textCenterY(1f, Math.max(1f, bounds().height() - 2f), metrics),
+        text(ctx, trigger, bounds().x() + (Space.XS.value() + Border.HAIRLINE.value()),
+                bounds().y() + textCenterY(Border.HAIRLINE.value(), Math.max(Border.HAIRLINE.value(), bounds().height() - Border.THICK.value()), metrics),
                 TypeRole.LABEL, ColorRole.TEXT_PRIMARY);
     }
 
@@ -155,7 +158,7 @@ public final class OreDropdown extends OreInteractive {
 
         @Override
         public boolean pointerDown(float x, float y) {
-            int index = (int) ((y - bounds().y() - 1f) / 18f);
+            int index = (int) ((y - bounds().y() - Border.HAIRLINE.value()) / SizeToken.SLOT_STANDARD.value());
             owner.select(Math.max(0, Math.min(items.size() - 1, index)));
             owner.setOpen(false);
             return true;
@@ -169,41 +172,34 @@ public final class OreDropdown extends OreInteractive {
             float h = bounds().height();
             fill(ctx, ColorRole.SURFACE_SUNKEN, x, y, w, h);
             for (int i = 0; i < items.size(); i++) {
-                float itemY = y + 1f + i * 18f;
-                fill(ctx, ColorRole.SURFACE_RAISED_DEFAULT, x + 1f, itemY, w - 2f, 17f);
+                float itemY = y + Border.HAIRLINE.value() + i * SizeToken.SLOT_STANDARD.value();
+                fill(ctx, ColorRole.SURFACE_RAISED_DEFAULT, x + Border.HAIRLINE.value(), itemY, w - Border.THICK.value(), (SizeToken.SLOT_STANDARD.value() - Border.HAIRLINE.value()));
                 if (i > 0) {
-                    fill(ctx, ColorRole.BEVEL_LIGHT, x + 1f, itemY - 1f, w - 2f, 1f);
+                    fill(ctx, ColorRole.BEVEL_LIGHT, x + Border.HAIRLINE.value(), itemY - Border.HAIRLINE.value(), w - Border.THICK.value(), Border.HAIRLINE.value());
                 }
                 if (i == owner.selected()) {
-                    fill(ctx, ColorRole.ACCENT_DEFAULT, x + 1f, itemY, 2f, 17f);
+                    fill(ctx, ColorRole.ACCENT_DEFAULT, x + Border.HAIRLINE.value(), itemY, Border.THICK.value(), (SizeToken.SLOT_STANDARD.value() - Border.HAIRLINE.value()));
                 }
             }
-            fill(ctx, ColorRole.BORDER_OUTER, x, y, w, 1f);
-            fill(ctx, ColorRole.BORDER_OUTER, x, y + h - 1f, w, 1f);
-            fill(ctx, ColorRole.BORDER_OUTER, x, y + 1f, 1f, h - 2f);
-            fill(ctx, ColorRole.BORDER_OUTER, x + w - 1f, y + 1f, 1f, h - 2f);
-            fill(ctx, ColorRole.BEVEL_LIGHT, x + 1f, y + 1f, w - 2f, 1f);
+            fill(ctx, ColorRole.BORDER_OUTER, x, y, w, Border.HAIRLINE.value());
+            fill(ctx, ColorRole.BORDER_OUTER, x, y + h - Border.HAIRLINE.value(), w, Border.HAIRLINE.value());
+            fill(ctx, ColorRole.BORDER_OUTER, x, y + Border.HAIRLINE.value(), Border.HAIRLINE.value(), h - Border.THICK.value());
+            fill(ctx, ColorRole.BORDER_OUTER, x + w - Border.HAIRLINE.value(), y + Border.HAIRLINE.value(), Border.HAIRLINE.value(), h - Border.THICK.value());
+            fill(ctx, ColorRole.BEVEL_LIGHT, x + Border.HAIRLINE.value(), y + Border.HAIRLINE.value(), w - Border.THICK.value(), Border.HAIRLINE.value());
         }
 
         @Override
         public void renderForeground(IRenderContext ctx) {
             for (int i = 0; i < items.size(); i++) {
-                float itemY = bounds().y() + 1f + i * 18f;
+                float itemY = bounds().y() + Border.HAIRLINE.value() + i * SizeToken.SLOT_STANDARD.value();
                 TextMetrics metrics = context.textMeasurer().measure(items.get(i), TypeRole.LABEL, 0f);
-                text(ctx, items.get(i), bounds().x() + 8f, textCenterY(itemY, 17f, metrics),
+                text(ctx, items.get(i), bounds().x() + Space.SM.value(), textCenterY(itemY, (SizeToken.SLOT_STANDARD.value() - Border.HAIRLINE.value()), metrics),
                         TypeRole.LABEL, i == owner.selected()
                                 ? ColorRole.TEXT_PRIMARY : ColorRole.TEXT_SECONDARY);
                 if (i == owner.selected()) {
-                    float tickX = Math.round(bounds().right() - 18f);
-                    float tickY = Math.round(itemY + (17f - 8f) * 0.5f);
-                    for (int row = 0; row < ICON_GRID; row++) {
-                        int bits = OreIcon.CHECK[row];
-                        for (int col = 0; col < ICON_GRID; col++) {
-                            if ((bits & (1 << (ICON_GRID - 1 - col))) != 0) {
-                                fill(ctx, ColorRole.TEXT_PRIMARY, tickX + col, tickY + row, 1f, 1f);
-                            }
-                        }
-                    }
+                    float tickX = Math.round(bounds().right() - SizeToken.SLOT_STANDARD.value());
+                    float tickY = Math.round(itemY + ((SizeToken.SLOT_STANDARD.value() - Border.HAIRLINE.value()) - Space.SM.value()) * 0.5f);
+                    icon(ctx, OreIcons.CHECK, tickX, tickY, 8, ColorRole.TEXT_PRIMARY);
                 }
             }
         }

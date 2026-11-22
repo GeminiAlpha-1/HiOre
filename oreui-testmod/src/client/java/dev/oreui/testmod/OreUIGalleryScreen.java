@@ -15,8 +15,8 @@ import dev.oreui.components.ComponentContext;
 import dev.oreui.components.ComponentTree;
 import dev.oreui.components.ControlSize;
 import dev.oreui.components.DropdownSize;
-import dev.oreui.components.IconKind;
 import dev.oreui.components.InputValidation;
+import dev.oreui.components.OreIcons;
 import dev.oreui.components.LabelOverflow;
 import dev.oreui.components.LiteralText;
 import dev.oreui.components.ModalSize;
@@ -264,9 +264,9 @@ public final class OreUIGalleryScreen extends Screen {
         OreChoiceBox choice = new OreChoiceBox(context, ChoiceMode.CHECKBOX_MULTI);
         choice.setSelected(true);
         icons.addChild(choice);
-        icons.addChild(new OreIcon(context, IconKind.CHECK, 12));
-        icons.addChild(new OreIcon(context, IconKind.CLOSE, 8));
-        icons.addChild(new OreIcon(context, IconKind.DOT, 8));
+        icons.addChild(new OreIcon(context, OreIcons.CHECK, 12));
+        icons.addChild(new OreIcon(context, OreIcons.CLOSE, 8));
+        icons.addChild(new OreIcon(context, OreIcons.DOT, 8));
         right.addChild(icons);
 
         Box feedback = new Box(context, LayoutStyle.Direction.ROW, PAD);

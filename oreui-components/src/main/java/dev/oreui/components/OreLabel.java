@@ -5,6 +5,7 @@ import dev.oreui.components.platform.IText;
 import dev.oreui.components.platform.TextMetrics;
 import dev.oreui.core.text.TextGeometry;
 import dev.oreui.core.text.TextMeasure;
+import dev.oreui.theme.SizeToken;
 import dev.oreui.theme.ColorRole;
 import dev.oreui.theme.TypeRole;
 
@@ -49,7 +50,7 @@ public final class OreLabel extends OreWidget {
 
     private void refresh() {
         float width = style().width();
-        float maxWidth = Float.isNaN(width) ? 200f : width;
+        float maxWidth = Float.isNaN(width) ? SizeToken.TOOLTIP_MAX_WIDTH.value() : width;
         TextMetrics metrics = context.textMeasurer().measure(text, role, maxWidth);
         inkTop = metrics.inkTop();
         inkHeight = metrics.inkHeight();

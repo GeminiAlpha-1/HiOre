@@ -6,15 +6,16 @@ import dev.oreui.components.platform.IRenderContext;
 import dev.oreui.components.platform.IText;
 import dev.oreui.core.color.ColorMath;
 import dev.oreui.core.geom.Rect2f;
+import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
 import dev.oreui.theme.ControlState;
 import dev.oreui.theme.Space;
 import dev.oreui.theme.TypeRole;
 
 public final class OreItemSlot extends OreInteractive {
-    private static final float BORDER = 1f;
-    private static final float INNER_PAD = 1f;
-    private static final float ITEM_TEXTURE_SIZE = 16f;
+    private static final float BORDER = Border.HAIRLINE.value();
+    private static final float INNER_PAD = Border.HAIRLINE.value();
+    private static final float ITEM_TEXTURE_SIZE = Space.LG.value();
 
     private final SlotStyle slotStyle;
     private final Rect2f itemRect = new Rect2f();
@@ -92,7 +93,7 @@ public final class OreItemSlot extends OreInteractive {
         fill(ctx, ColorRole.WELL_RIM, x, y + h - BORDER, w, BORDER);
         outline(ctx, ColorRole.BORDER_OUTER, x, y, w, h, BORDER);
         if (state() == ControlState.HOVER) {
-            fill(ctx, ColorRole.SLOT_HOVER, x + BORDER, y + BORDER, w - BORDER * 2f, h - BORDER * 2f);
+            fill(ctx, ColorRole.SLOT_HOVER, x + BORDER, y + BORDER, w - BORDER * Border.THICK.value(), h - BORDER * Border.THICK.value());
         }
         drawItem(ctx);
         drawDamage(ctx);
@@ -133,9 +134,9 @@ public final class OreItemSlot extends OreInteractive {
         if (!damageable || durabilityMax <= 0 || slotStyle == SlotStyle.GHOST_FILTER) {
             return;
         }
-        float ratio = Math.max(0f, Math.min(1f, (float) durability / (float) durabilityMax));
+        float ratio = Math.max(0f, Math.min(Border.HAIRLINE.value(), (float) durability / (float) durabilityMax));
         int argb = ColorMath.lerp(color(ColorRole.DANGER_DEFAULT), color(ColorRole.ACCENT_DEFAULT), ratio);
-        float width = bounds().width() - BORDER * 2f;
+        float width = bounds().width() - BORDER * Border.THICK.value();
         damageRect.set(bounds().x() + BORDER,
                 bounds().bottom() - BORDER - Space.XXS.value(),
                 width * ratio, Space.XXS.value());

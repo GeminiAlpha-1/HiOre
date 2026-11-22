@@ -1,7 +1,9 @@
 package dev.oreui.components;
 
 import dev.oreui.components.platform.IRenderContext;
+import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
+import dev.oreui.theme.Space;
 import dev.oreui.theme.Motion;
 
 public final class OreSpinner extends OreWidget {
@@ -26,7 +28,7 @@ public final class OreSpinner extends OreWidget {
 
     public OreSpinner(ComponentContext context) {
         super(context);
-        style().width(16f).height(16f);
+        style().width(Space.LG.value()).height(Space.LG.value());
     }
 
     @Override
@@ -45,10 +47,10 @@ public final class OreSpinner extends OreWidget {
         float originY = bounds().y() + (bounds().height() - size) * 0.5f;
         fill(ctx, ColorRole.ICON_MUTED, originX, originY, size, cell);
         fill(ctx, ColorRole.ICON_MUTED, originX, originY + size - cell, size, cell);
-        fill(ctx, ColorRole.ICON_MUTED, originX, originY + cell, cell, size - cell * 2f);
+        fill(ctx, ColorRole.ICON_MUTED, originX, originY + cell, cell, size - cell * Border.THICK.value());
         fill(ctx, ColorRole.ICON_MUTED, originX + size - cell, originY + cell,
-                cell, size - cell * 2f);
-        int span = Math.max(1, Math.round(RING_X.length / 3f));
+                cell, size - cell * Border.THICK.value());
+        int span = Math.max(1, Math.round(RING_X.length / (Border.THICK.value() + Border.HAIRLINE.value())));
         int start = frame * RING_X.length / FRAME_COUNT;
         for (int i = 0; i < span; i++) {
             int index = (start + i) % RING_X.length;

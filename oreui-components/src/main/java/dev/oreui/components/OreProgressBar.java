@@ -3,7 +3,10 @@ package dev.oreui.components;
 import dev.oreui.components.platform.IRenderContext;
 import dev.oreui.components.platform.IText;
 import dev.oreui.components.platform.TextMetrics;
+import dev.oreui.theme.SizeToken;
+import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
+import dev.oreui.theme.Space;
 import dev.oreui.theme.Motion;
 import dev.oreui.theme.TypeRole;
 
@@ -16,11 +19,11 @@ public final class OreProgressBar extends OreWidget {
     public OreProgressBar(ComponentContext context, ProgressStyle progressStyle) {
         super(context);
         this.progressStyle = progressStyle;
-        style().width(180f).height(20f);
+        style().width(SizeToken.SLIDER_WIDTH.value()).height(SizeToken.CONTROL_HEIGHT_MD.value());
     }
 
     public void setValue(float value) {
-        this.value = Math.max(0f, Math.min(1f, value));
+        this.value = Math.max(0f, Math.min(Border.HAIRLINE.value(), value));
     }
 
     public float value() {
@@ -40,26 +43,26 @@ public final class OreProgressBar extends OreWidget {
     @Override
     public void renderBackground(IRenderContext ctx) {
         float x = bounds().x();
-        float y = bounds().y() + 7f;
+        float y = bounds().y() + (Space.XS.value() + Border.LIP_PANEL.value());
         float w = bounds().width();
-        float fillWidth = Math.max(0f, (w - 2f) * value);
+        float fillWidth = Math.max(0f, (w - Border.THICK.value()) * value);
 
-        fill(ctx, ColorRole.BORDER_OUTER, x, y, w, 6f);
-        fill(ctx, ColorRole.SLIDER_TRACK_HIGHLIGHT, x + 1f, y + 1f, w - 2f, 2f);
-        fill(ctx, ColorRole.SLIDER_TRACK, x + 1f, y + 3f, w - 2f, 2f);
+        fill(ctx, ColorRole.BORDER_OUTER, x, y, w, Space.XS.value() + Space.XXS.value());
+        fill(ctx, ColorRole.SLIDER_TRACK_HIGHLIGHT, x + Border.HAIRLINE.value(), y + Border.HAIRLINE.value(), w - Border.THICK.value(), Border.THICK.value());
+        fill(ctx, ColorRole.SLIDER_TRACK, x + Border.HAIRLINE.value(), y + (Border.THICK.value() + Border.HAIRLINE.value()), w - Border.THICK.value(), Border.THICK.value());
         if (progressStyle == ProgressStyle.INDETERMINATE) {
             float period = Motion.INDETERMINATE_PERIOD.millis() / 1000f;
             float sweep = (elapsed % period) / period;
-            float segment = 24f;
-            float segmentX = x + 1f + (w - segment - 2f) * sweep;
-            fill(ctx, ColorRole.ACCENT_HIGHLIGHT, segmentX, y + 1f, segment, 2f);
-            fill(ctx, ColorRole.ACCENT_DEFAULT, segmentX, y + 3f, segment, 2f);
+            float segment = Space.XL.value();
+            float segmentX = x + Border.HAIRLINE.value() + (w - segment - Border.THICK.value()) * sweep;
+            fill(ctx, ColorRole.ACCENT_HIGHLIGHT, segmentX, y + Border.HAIRLINE.value(), segment, Border.THICK.value());
+            fill(ctx, ColorRole.ACCENT_DEFAULT, segmentX, y + (Border.THICK.value() + Border.HAIRLINE.value()), segment, Border.THICK.value());
         } else {
-            fill(ctx, ColorRole.ACCENT_HIGHLIGHT, x + 1f, y + 1f, fillWidth, 2f);
-            fill(ctx, ColorRole.ACCENT_DEFAULT, x + 1f, y + 3f, fillWidth, 2f);
+            fill(ctx, ColorRole.ACCENT_HIGHLIGHT, x + Border.HAIRLINE.value(), y + Border.HAIRLINE.value(), fillWidth, Border.THICK.value());
+            fill(ctx, ColorRole.ACCENT_DEFAULT, x + Border.HAIRLINE.value(), y + (Border.THICK.value() + Border.HAIRLINE.value()), fillWidth, Border.THICK.value());
             if (progressStyle == ProgressStyle.SEGMENTED) {
-                for (float sx = x + 8f; sx < x + w - 2f; sx += 8f) {
-                    fill(ctx, ColorRole.SURFACE_SUNKEN, sx, y + 1f, 1f, 4f);
+                for (float sx = x + Space.SM.value(); sx < x + w - Border.THICK.value(); sx += Space.SM.value()) {
+                    fill(ctx, ColorRole.SURFACE_SUNKEN, sx, y + Border.HAIRLINE.value(), Border.HAIRLINE.value(), Space.XS.value());
                 }
             }
         }

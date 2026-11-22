@@ -3,15 +3,18 @@ package dev.oreui.components;
 import dev.oreui.components.platform.IRenderContext;
 import dev.oreui.components.platform.IText;
 import dev.oreui.components.platform.TextMetrics;
+import dev.oreui.theme.Space;
+import dev.oreui.theme.SizeToken;
+import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
 import dev.oreui.theme.TypeRole;
 
 import java.util.List;
 
 public final class OreContextMenu extends OreWidget {
-    private static final float ITEM_HEIGHT = 20f;
-    private static final float MIN_WIDTH = 80f;
-    private static final float MAX_WIDTH = 200f;
+    private static final float ITEM_HEIGHT = SizeToken.CONTROL_HEIGHT_MD.value();
+    private static final float MIN_WIDTH = SizeToken.CONTEXT_MENU_MIN_WIDTH.value();
+    private static final float MAX_WIDTH = SizeToken.TOOLTIP_MAX_WIDTH.value();
 
     private final List<ContextMenuEntry> entries;
     private MenuPopup popup;
@@ -70,7 +73,7 @@ public final class OreContextMenu extends OreWidget {
         float width = MIN_WIDTH;
         for (ContextMenuEntry entry : entries) {
             TextMetrics metrics = context.textMeasurer().measure(entry.label(), TypeRole.LABEL, 0f);
-            width = Math.max(width, metrics.width() + 22f);
+            width = Math.max(width, metrics.width() + SizeToken.PANEL_TITLE_H.value());
         }
         return Math.min(MAX_WIDTH, width);
     }
@@ -105,18 +108,18 @@ public final class OreContextMenu extends OreWidget {
         public void renderBackground(IRenderContext ctx) {
             fill(ctx, ColorRole.SURFACE_CARD, bounds().x(), bounds().y(), bounds().width(), bounds().height());
             outline(ctx, ColorRole.BORDER_OUTER, bounds().x(), bounds().y(),
-                    bounds().width(), bounds().height(), 1f);
-            fill(ctx, ColorRole.BEVEL_LIGHT, bounds().x() + 1f, bounds().y() + 1f,
-                    bounds().width() - 2f, 1f);
-            fill(ctx, ColorRole.BEVEL_DARK, bounds().x() + 1f, bounds().y() + bounds().height() - 2f,
-                    bounds().width() - 2f, 1f);
+                    bounds().width(), bounds().height(), Border.HAIRLINE.value());
+            fill(ctx, ColorRole.BEVEL_LIGHT, bounds().x() + Border.HAIRLINE.value(), bounds().y() + Border.HAIRLINE.value(),
+                    bounds().width() - Border.THICK.value(), Border.HAIRLINE.value());
+            fill(ctx, ColorRole.BEVEL_DARK, bounds().x() + Border.HAIRLINE.value(), bounds().y() + bounds().height() - Border.THICK.value(),
+                    bounds().width() - Border.THICK.value(), Border.HAIRLINE.value());
             for (int i = 0; i < entries.size(); i++) {
                 if (entries.get(i).danger()) {
-                    fill(ctx, ColorRole.DANGER_DEFAULT, bounds().x() + 1f,
-                            bounds().y() + i * ITEM_HEIGHT + 1f, width - 2f, ITEM_HEIGHT - 2f);
+                    fill(ctx, ColorRole.DANGER_DEFAULT, bounds().x() + Border.HAIRLINE.value(),
+                            bounds().y() + i * ITEM_HEIGHT + Border.HAIRLINE.value(), width - Border.THICK.value(), ITEM_HEIGHT - Border.THICK.value());
                 } else if (i % 2 == 1) {
-                    fill(ctx, ColorRole.SURFACE_BASE, bounds().x() + 1f,
-                            bounds().y() + i * ITEM_HEIGHT + 1f, width - 2f, ITEM_HEIGHT - 2f);
+                    fill(ctx, ColorRole.SURFACE_BASE, bounds().x() + Border.HAIRLINE.value(),
+                            bounds().y() + i * ITEM_HEIGHT + Border.HAIRLINE.value(), width - Border.THICK.value(), ITEM_HEIGHT - Border.THICK.value());
                 }
             }
         }
@@ -126,7 +129,7 @@ public final class OreContextMenu extends OreWidget {
             for (int i = 0; i < entries.size(); i++) {
                 ContextMenuEntry entry = entries.get(i);
                 TextMetrics metrics = context.textMeasurer().measure(entry.label(), TypeRole.LABEL, 0f);
-                text(ctx, entry.label(), bounds().x() + 10f,
+                text(ctx, entry.label(), bounds().x() + (Space.SM.value() + Space.XXS.value()),
                         textCenterY(bounds().y() + i * ITEM_HEIGHT, ITEM_HEIGHT, metrics),
                         TypeRole.LABEL, entry.danger() ? ColorRole.TEXT_ON_ACCENT : ColorRole.TEXT_PRIMARY);
             }

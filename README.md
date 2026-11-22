@@ -2,21 +2,20 @@
 
 Bedrock OreUI-style UI library for **Minecraft Java Edition 26.2** on Fabric. Client-only, pre-release.
 
-## Status
+## Features
 
-- Phase 0: pipeline / 1px / isolation / CJK text / input validated on 26.2.
-- Phase 1: seven-module skeleton and build guards (ArchUnit, verifyDocs, Checkstyle, CI) landed.
-- Phase 2: complete (`oreui-core` geometry, Snap 1/2/3/Auto, ARGB, easing/Tween, CJK text geometry, pools; 55 core tests).
-- Phase 3: complete (`oreui-layout` vendored taffy Flex/Block, dirty two-pass layout, ViewportClamp, Spacer; 30 layout tests).
-- Phase 4: complete (`oreui-theme` 9 token enums, OreTheme + derive/override, OreTokens.DARK, 4x5 StateStyle; 19 theme tests).
-- Phase 5: complete (`oreui-adapter-262` Uber SDF, render context/state isolation, text/time/resource/sound/clipboard/keybind/input/screen host; smoke screenshot).
-- Phase 6: complete (`oreui-components` 10 v1 atoms/forms, ComponentTree/focus/input; component smoke screenshot).
-- Phase 7: complete (`oreui-components` 8 composite/navigation/overlay controls, scroll clipping, overlay smoke screenshot).
-- Phase 8: complete (`OreItemSlot`/`OreItemGrid`, adapter item submission, `OreUIGalleryScreen` with all 20 v1 controls; gallery screenshots at GUI scale 2 and 3; 24 component tests).
-- Phase 9: complete (`dev.oreui.api` facade with `OreCanvas`/`OreScene`, layout budgets within 0.2/0.5ms, Maven local publishing; 34 layout tests).
-- Phase 10: complete (v2 controls: SegmentedControl, Accordion, VirtualList, ContextMenu, Keybind, FluidSlot, EntityPreview, PanelFrame; v2 gallery smoke; 35 component tests).
-- Phase 11: complete (`OreComponentShowcaseScreen`: all 28 controls across 9 pages with component labels; window-resize regression).
-- Phase 12: active (text/IME/scroll quality, per-widget fault isolation, declarative UI spike).
+- 29 controls covering atoms, forms, navigation, overlays, scrolling and game objects.
+- Declarative `SceneBuilder` covering all 29 widgets with token-based styles and inline callbacks; mount with one call (`OreUiHost.mount(screen, scene)`).
+- Page layout templates (`PageLayout`): Top Nav, Sidebar, Single Page and Columns — composition factories over existing widgets, not new controls.
+- Variable icon grids (8/16/32) with integer-multiple upscale, nearest-neighbour downsample and per-run submission.
+- Tabbed page containers with horizontal/vertical strips, icons, closable/addable tabs and scroll overflow.
+- Semantic theme tokens (`ColorRole` / `Space` / `SizeToken` / `Radius` / `TypeRole` / `Motion`) with a built-in dark theme.
+- Pixel-aligned rendering at GUI scale 1/2/3/Auto, plus an independent `OreGuiScale` override.
+- CJK-aware text geometry, measured ink baselines and Chinese IME through a hosted vanilla `EditBox`.
+- Declarative layout tree on top of vendored taffy (Flex/Block), with dirty-node recomputation.
+- Per-widget fault isolation for update/layout/render/input/overlay; a failing control is quarantined without stopping the frame.
+- Layered overlay stack (content/popup/tooltip/toast/modal), globally unique tooltips, bounded toast queue, spatial keyboard navigation and Esc dismissal.
+- Built-in `Minecraft Ten` and `HarmonyOS Sans` fonts with runtime hot switching.
 
 ## Requirements
 
@@ -37,10 +36,10 @@ No Yarn or Mojang mappings are used: 26.2 ships unobfuscated, so there is no `ma
 | `oreui-core` | Pure Java primitives, zero third-party dependencies |
 | `oreui-layout` | taffy-java bridge, layout tree, viewport clamp |
 | `oreui-theme` | Semantic tokens and built-in dark theme |
-| `oreui-components` | Widgets, focus/overlay managers, platform interfaces |
+| `oreui-components` | Widgets, scene DSL, focus/overlay managers, platform interfaces |
 | `oreui-adapter-262` | The only module allowed to reference Minecraft 26.2 / Fabric |
-| `oreui-testmod` | Development-only gallery host (split client sources) |
-| `oreui-consumer-test` | Compile-time consumer of the published API |
+| `oreui-testmod` | Development-only showcase host |
+| `oreui-consumer-test` | Compile-time consumer of the public API (CI guard) |
 
 ## Quick start
 
@@ -60,44 +59,24 @@ dependencies {
 }
 ```
 
-Mounting onto an existing screen: the public facade is `dev.oreui.api` (`OreCanvas`/`OreScene`), and `oreui-consumer-test` guards that surface against breaking changes.
+Declare a scene and mount it onto any screen (one call, centred, input included):
 
 ```java
-OreScene scene = OreCanvas.create(SceneSize.MEDIUM);
-scene.label("HiOre");
-scene.button("Apply", true, () -> {
-});
-scene.itemSlot(1, true, 30, 100);
-scene.itemGrid(9, 5, 12, 32);
-scene.layout();
-scene.render();
+@Override
+protected void init() {
+    OreUiHost.mount(this, SceneBuilder.create(SceneSize.MEDIUM)
+            .label("Hello OreUI")
+            .button("Primary", ButtonVariant.PRIMARY, ControlSize.MD, this::onPrimary)
+            .toggle(true)
+            .slider(0.5f)
+            .textField("type here")
+            .build());
+}
 ```
 
-Adapter-level mounting (advanced, used by the adapter and testmod):
+`SceneBuilder` exposes all 29 widgets, token-based sizing and inline callbacks; `OreScene` / `OreCanvas` remain the minimal compile-time facade for third parties that cannot reference the adapter. Business drawing beyond the stock widgets goes through `OreCustomRender` on `OreSurface` — never through `IRenderContext`.
 
-```java
-Fabric26TextSource textSource = new Fabric26TextSource();
-ComponentContext context = new ComponentContext(
-        OreTokens.DARK, textSource,
-        new Fabric26TextMeasurer(font, textSource, OreTokens.DARK),
-        new Fabric26Clipboard(), new Fabric26SoundBridge(), new Fabric26KeybindBridge(),
-        new Fabric26TimeSource(), null);
-
-OreSurface root = new OreSurface(context, SurfaceVariant.PANEL);
-root.style().width(300f).height(200f);
-
-ComponentTree tree = new ComponentTree(root);
-OreFabricScreenHost host = new OreFabricScreenHost(screen, OreTokens.DARK, textSource,
-        (ctx, layer, delta) -> {
-            if (layer == OreFabricScreenHost.RenderLayer.FOREGROUND) {
-                tree.renderBackground(ctx);
-                tree.renderForeground(ctx);
-            }
-        }, event -> tree.dispatch(event), null);
-host.attach();
-```
-
-`oreui-testmod` renders `OreComponentShowcaseScreen` (all 28 controls, 9 pages, component names labelled) for hands-on inspection. Run it with `./gradlew :oreui-testmod:runClient`; use `Esc` to return to the title screen and `F8` to reopen.
+`oreui-testmod` renders `OreComponentShowcaseScreen` (all 29 controls, component names labelled) and `OreSceneDemoScreen` (one-call declarative mount). Run with `./gradlew :oreui-testmod:runClient`; `Esc` returns to the title screen and `F8` reopens the showcase.
 
 ## Build
 
@@ -109,33 +88,20 @@ Requires JDK 25. The Gradle 9.8.2 wrapper is included.
 ./gradlew --no-daemon --console=plain :oreui-testmod:runClient
 ```
 
-Headless gallery smoke (screenshot lands in `oreui-testmod/run/screenshots`):
-
-```bash
-./gradlew --no-daemon --console=plain -PoruiSmoke=true -PoruiGuiScale=2 \
-    -PoruiWidth=854 -PoruiHeight=480 -PoruiShot=oreui-gallery-scale2 :oreui-testmod:runClient
-```
-
-World smoke binds real `ItemStack`s and renders the item grid:
-
-```bash
-./gradlew --no-daemon --console=plain -PoruiSmoke=true -PoruiWorld=true -PoruiGuiScale=2 \
-    -PoruiWidth=854 -PoruiHeight=480 -PoruiShot=oreui-gallery-world :oreui-testmod:runClient
-```
-
 ## Tests
 
 | Suite | Tests |
 | :--- | :--- |
 | `oreui-core` | 57 |
-| `oreui-layout` | 34 (includes layout budgets) |
+| `oreui-layout` | 37 (includes layout budgets, flex shrink and intrinsic height measurement) |
 | `oreui-theme` | 19 |
-| `oreui-components` | 57 |
-| `oreui-adapter-262` | 10 |
-| root (`ArchUnit`) | 17 |
+| `oreui-components` | 91 |
+| `oreui-adapter-262` | 14 |
+| root (`ArchUnit`) | 24 |
+| `oreui-testmod` | 1 |
 
 ## License and disclaimer
 
-LGPL-3.0-only. See [LICENSE](LICENSE). Vendored taffy code remains under its original MIT license (see `oreui-layout/TAFFY_LICENSE.txt`).
+LGPL-3.0-only. See [LICENSE](LICENSE). Vendored taffy code remains under its original MIT license (see `oreui-layout/TAFFY_LICENSE.txt`). Bundled fonts are noted in [NOTICE](NOTICE).
 
 This project is not affiliated with, endorsed by, or sponsored by Mojang Studios or Microsoft. Minecraft is a trademark of Mojang Studios. Release artifacts do not bundle Bedrock Edition assets. Local/self-use builds may reference local game resources for visual comparison; any extracted assets must be excluded from published artifacts and replaced before distribution. Release visuals are original or used under a permissive license.

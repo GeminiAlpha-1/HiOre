@@ -22,7 +22,10 @@ import dev.oreui.components.ComponentTree;
 import dev.oreui.components.ContextMenuEntry;
 import dev.oreui.components.ControlSize;
 import dev.oreui.components.DropdownSize;
-import dev.oreui.components.IconKind;
+import dev.oreui.components.IconKey;
+import dev.oreui.components.IconRegistry;
+import dev.oreui.components.IconSpec;
+import dev.oreui.components.OreIcons;
 import dev.oreui.components.InputValidation;
 import dev.oreui.components.KeyCodes;
 import dev.oreui.components.KeyConflictPolicy;
@@ -52,6 +55,7 @@ import dev.oreui.components.OreSlider;
 import dev.oreui.components.OreSpinner;
 import dev.oreui.components.OreSurface;
 import dev.oreui.components.OreTabs;
+import dev.oreui.components.OreTabView;
 import dev.oreui.components.OreTextField;
 import dev.oreui.components.OreToast;
 import dev.oreui.components.OreToggle;
@@ -69,6 +73,12 @@ import dev.oreui.components.TextAlign;
 import dev.oreui.components.ToastSeverity;
 import dev.oreui.components.TooltipPlacement;
 import dev.oreui.components.platform.IGameObjectRenderer.IItemHandle;
+import dev.oreui.components.layout.ColumnSpec;
+import dev.oreui.components.layout.NavItem;
+import dev.oreui.components.layout.NavSpec;
+import dev.oreui.components.layout.PageLayout;
+import dev.oreui.components.layout.SidebarItem;
+import dev.oreui.components.layout.SidebarSpec;
 import dev.oreui.components.platform.IText;
 
 import dev.oreui.core.geom.Insets;
@@ -76,6 +86,7 @@ import dev.oreui.core.geom.Rect2f;
 import dev.oreui.layout.LayoutStyle;
 import dev.oreui.theme.ButtonVariant;
 import dev.oreui.theme.OreTokens;
+import dev.oreui.theme.SizeToken;
 import dev.oreui.theme.TypeRole;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -104,7 +115,8 @@ public final class OreComponentShowcaseScreen extends Screen {
     private static final float CARD_INNER_W = CARD_W - 8f;
     private static final String[] PAGE_NAMES = {
             "基础原子", "表单控件", "反馈与文本", "导航控件", "滚动与浮层入口",
-            "复合容器", "游戏物品", "游戏实体与面板", "模态宿主"
+            "复合容器", "游戏物品", "游戏实体与面板", "模态宿主",
+            "标签页（水平）", "标签页（垂直）"
     };
     private static final int INITIAL_PAGE = Integer.getInteger("orui.page", 0);
 
@@ -170,6 +182,10 @@ public final class OreComponentShowcaseScreen extends Screen {
         pages.add(buildGameItems(context));
         pages.add(buildGameEntity(context));
         pages.add(buildModal(context));
+        pages.add(buildTabHorizontal(context));
+        pages.add(buildTabVertical(context));
+        pages.add(buildLayoutTemplates(context));
+        pages.add(buildIconGrids(context));
         stage.addChild(pages.get(0));
         updatePageLabel();
         if (INITIAL_PAGE > 0) {
@@ -200,7 +216,7 @@ public final class OreComponentShowcaseScreen extends Screen {
         OreLabel hint = new OreLabel(context, new LiteralText("Esc 返回 · F8 重开"),
                 TypeRole.CAPTION, LabelOverflow.CLIP, 120);
         hint.style().width(120f);
-        OreBadge badge = new OreBadge(context, new LiteralText("28 widgets"), BadgeSeverity.INFO);
+        OreBadge badge = new OreBadge(context, new LiteralText("29 widgets"), BadgeSeverity.INFO);
         badge.style().width(78f).height(12f);
         header.addChild(title);
         header.addChild(hint);
@@ -346,8 +362,8 @@ public final class OreComponentShowcaseScreen extends Screen {
         dividerRow.addChild(horizontal);
         dividerRow.addChild(vertical);
 
-        Box iconRow = card(context, page, "OreIcon", "CHECK / CHEVRON_DOWN / CLOSE / SEARCH / DOT", 16f);
-        for (IconKind kind : IconKind.values()) {
+        Box iconRow = card(context, page, "OreIcon", "CHECK / CHEVRON_DOWN / CLOSE / SEARCH / DOT / PLUS", 16f);
+        for (IconKey kind : OreIcons.all()) {
             iconRow.addChild(new OreIcon(context, kind, 12));
         }
 
@@ -641,6 +657,123 @@ public final class OreComponentShowcaseScreen extends Screen {
             showPage(pageIndex);
         });
         scaleRow.addChild(scaleDropdown);
+        return page;
+    }
+
+    private Box buildTabHorizontal(ComponentContext context) {
+        Box page = newPage(context);
+        Box row = card(context, page, "OreTabView", "TOP，水平标签 + 页面嵌套 + 点击切换", 150f);
+        OreTabView view = new OreTabView(context, OreTabs.TabPlacement.TOP);
+        view.style().width(390f).height(150f);
+        view.setMetrics(OreTabs.TabMetrics.fixed(120, 24));
+        view.addPage(new OreTabs.Tab(new LiteralText("常规"), OreIcons.SEARCH, false),
+                tabPage(context, "常规页面：可继续嵌套组件", 350f));
+        view.addPage(new OreTabs.Tab(new LiteralText("高级"), OreIcons.DOT, false),
+                tabPage(context, "高级页面：切换保留页面状态", 350f));
+        view.setCloseable(true);
+        view.setAddButtonVisible(true);
+        view.setOnAdd(() -> view.addPage(new OreTabs.Tab(new LiteralText("新增"), OreIcons.PLUS, true),
+                tabPage(context, "新增页面", 350f)));
+        row.addChild(view);
+        return page;
+    }
+
+
+    private OreWidget buildLayoutTemplates(ComponentContext context) {
+        Box page = new Box(context, LayoutStyle.Direction.COLUMN, GAP);
+        page.addChild(new OreLabel(context, new LiteralText("TOP NAV / SIDEBAR / COLUMNS"),
+                TypeRole.CAPTION, LabelOverflow.CLIP, Math.round(CONTENT_W)));
+
+        OreWidget navContent = new OreLabel(context, new LiteralText("top-nav content"),
+                TypeRole.LABEL, LabelOverflow.CLIP, 200);
+        OreWidget nav = PageLayout.topNav(context, NavSpec.of("Brand",
+                List.of(NavItem.of("Home", () -> {
+                }), NavItem.of("Docs", () -> {
+                }))), navContent);
+        nav.style().width(CONTENT_W).flexGrow(0f);
+        page.addChild(nav);
+
+        OreWidget sidebar = PageLayout.sidebar(context, SidebarSpec.of("Menu",
+                List.of(SidebarItem.of("Item A", () -> {
+                }), SidebarItem.of("Item B", () -> {
+                }))), new OreLabel(context, new LiteralText("sidebar content"),
+                TypeRole.LABEL, LabelOverflow.CLIP, 200));
+        sidebar.style().width(CONTENT_W).height(80f).flexGrow(0f);
+        page.addChild(sidebar);
+
+        OreWidget columns = PageLayout.columns(context, List.of(
+                ColumnSpec.fixed(new OreLabel(context, new LiteralText("96"),
+                        TypeRole.LABEL, LabelOverflow.CLIP, 60), SizeToken.TAB_WIDTH_SM),
+                ColumnSpec.flex(new OreLabel(context, new LiteralText("flex 1"),
+                        TypeRole.LABEL, LabelOverflow.CLIP, 80), 1),
+                ColumnSpec.flex(new OreLabel(context, new LiteralText("flex 2"),
+                        TypeRole.LABEL, LabelOverflow.CLIP, 80), 2)));
+        columns.style().width(CONTENT_W).height(48f).flexGrow(0f);
+        page.addChild(columns);
+        return page;
+    }
+
+    private OreWidget buildIconGrids(ComponentContext context) {
+        Box page = new Box(context, LayoutStyle.Direction.COLUMN, GAP);
+        page.addChild(new OreLabel(context, new LiteralText("ICON 8 / 16 / 32"),
+                TypeRole.CAPTION, LabelOverflow.CLIP, Math.round(CONTENT_W)));
+        IconKey icon16 = IconKey.of("showcase:grid16");
+        IconRegistry.register(icon16, IconSpec.ofGrid(16, borderRows(16)));
+        IconKey icon32 = IconKey.of("showcase:grid32");
+        IconRegistry.register(icon32, IconSpec.ofGrid(32, borderRows(32)));
+
+        Box row = new Box(context, LayoutStyle.Direction.ROW, 8f);
+        row.addChild(new OreIcon(context, OreIcons.CHECK, SizeToken.ICON_LG));
+        row.addChild(new OreIcon(context, icon16, 16));
+        row.addChild(new OreIcon(context, icon32, 32));
+        page.addChild(row);
+        page.addChild(new OreLabel(context, new LiteralText("8x8 / 16x16 / 32x32"),
+                TypeRole.CAPTION, LabelOverflow.CLIP, Math.round(CONTENT_W)));
+        return page;
+    }
+
+    private static int[] borderRows(int grid) {
+        int[] rows = new int[grid];
+        int mask = grid == 32 ? -1 : (1 << grid) - 1;
+        rows[0] = mask;
+        rows[grid - 1] = mask;
+        for (int i = 1; i < grid - 1; i++) {
+            rows[i] = (1 << (grid - 1)) | 1;
+        }
+        return rows;
+    }
+
+    private Box buildTabVertical(ComponentContext context) {
+        Box page = newPage(context);
+        Box row = card(context, page, "OreTabView", "LEFT，垂直标签栏 + 页面嵌套", 150f);
+        OreTabView view = new OreTabView(context, OreTabs.TabPlacement.LEFT);
+        view.style().width(390f).height(150f);
+        view.setMetrics(OreTabs.TabMetrics.fixed(140, 24));
+        view.addPage(new OreTabs.Tab(new LiteralText("常规"), OreIcons.SEARCH, false),
+                tabPage(context, "垂直页面一", 220f));
+        view.addPage(new OreTabs.Tab(new LiteralText("高级"), OreIcons.DOT, false),
+                tabPage(context, "垂直页面二", 220f));
+        view.setCloseable(true);
+        view.setAddButtonVisible(true);
+        view.setOnAdd(() -> view.addPage(new OreTabs.Tab(new LiteralText("新增"), OreIcons.PLUS, true),
+                tabPage(context, "新增页面", 220f)));
+        row.addChild(view);
+        return page;
+    }
+
+    private OreSurface tabPage(ComponentContext context, String title, float width) {
+        OreSurface page = new OreSurface(context, SurfaceVariant.PANEL);
+        page.style().width(width).padding(new Insets(6f, 6f, 6f, 6f)).gap(4f);
+        OreLabel label = new OreLabel(context, new LiteralText(title), TypeRole.BODY,
+                LabelOverflow.ELLIPSIS, (int) (width - 12f));
+        label.style().width(width - 12f);
+        OreButton button = new OreButton(context, ButtonVariant.SECONDARY, ControlSize.SM,
+                new LiteralText("页面内按钮"), () -> {
+                });
+        button.style().width(width - 12f);
+        page.addChild(label);
+        page.addChild(button);
+        page.addChild(new OreToggle(context));
         return page;
     }
 

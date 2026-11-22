@@ -1,7 +1,7 @@
 package dev.oreui.components;
 
-import org.junit.jupiter.api.Test;
 import dev.oreui.theme.TypeRole;
+import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -9,18 +9,21 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ComponentRegistryTest {
+    private static final WidgetKey<OreLabel> LABEL = WidgetKey.of("label");
+    private static final WidgetKey<OreLabel> EXPERIMENTAL = WidgetKey.of("exp");
+
     @Test
     void createsRegisteredWidget() {
         ComponentContext context = TestFixtures.context();
         ComponentRegistry registry = new ComponentRegistry()
-                .register("label", ctx -> new OreLabel(ctx, TestFixtures.text("demo"),
+                .register(LABEL, ctx -> new OreLabel(ctx, TestFixtures.text("demo"),
                         TypeRole.CAPTION, LabelOverflow.CLIP, 100));
 
-        OreWidget widget = registry.create("label", context);
+        OreLabel widget = registry.create(LABEL, context);
 
         assertNotNull(widget);
-        assertTrue(registry.contains("label"));
-        assertTrue(registry.ids().contains("label"));
+        assertTrue(registry.contains(LABEL));
+        assertTrue(registry.keys().contains(WidgetKey.<OreLabel>of("label")));
     }
 
     @Test
@@ -28,17 +31,17 @@ class ComponentRegistryTest {
         ComponentContext context = TestFixtures.context();
         ComponentRegistry registry = new ComponentRegistry()
                 .setFeatureFlags(feature -> !feature.equals("experimental"))
-                .register("exp", "experimental", ctx -> new OreLabel(ctx, TestFixtures.text("exp"),
+                .register(EXPERIMENTAL, "experimental", ctx -> new OreLabel(ctx, TestFixtures.text("exp"),
                         TypeRole.CAPTION, LabelOverflow.CLIP, 100));
 
-        assertNull(registry.create("exp", context));
-        assertTrue(registry.contains("exp"));
+        assertNull(registry.create(EXPERIMENTAL, context));
+        assertTrue(registry.contains(EXPERIMENTAL));
     }
 
     @Test
     void unknownWidgetFailsFast() {
         ComponentRegistry registry = new ComponentRegistry();
         assertThrows(IllegalArgumentException.class,
-                () -> registry.create("missing", TestFixtures.context()));
+                () -> registry.create(WidgetKey.<OreLabel>of("missing"), TestFixtures.context()));
     }
 }

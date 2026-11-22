@@ -4,8 +4,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 
+/**
+ * Extension-point registry for experimental widgets. Core widgets keep typed public constructors;
+ * feature gates are keyed by name so a whole experiment can be switched off (P26-4).
+ */
 public final class ComponentRegistry {
-    private final Map<String, Entry> entries = new LinkedHashMap<>();
+    private final Map<WidgetKey<?>, Entry<?>> entries = new LinkedHashMap<>();
     private IFeatureFlag featureFlags = feature -> true;
 
     public ComponentRegistry setFeatureFlags(IFeatureFlag featureFlags) {
@@ -16,43 +20,52 @@ public final class ComponentRegistry {
         return this;
     }
 
-    public ComponentRegistry register(String id, IWidgetFactory factory) {
-        return register(id, null, factory);
+    public <T extends OreWidget> ComponentRegistry register(WidgetKey<T> key, IWidgetFactory<T> factory) {
+        return register(key, null, factory);
     }
 
-    public ComponentRegistry register(String id, String feature, IWidgetFactory factory) {
-        if (id == null || id.isBlank()) {
-            throw new IllegalArgumentException("id must not be blank");
+    public <T extends OreWidget> ComponentRegistry register(WidgetKey<T> key, String feature,
+                                                           IWidgetFactory<T> factory) {
+        if (key == null) {
+            throw new NullPointerException("key");
         }
         if (factory == null) {
             throw new NullPointerException("factory");
         }
-        entries.put(id, new Entry(factory, feature));
+        entries.put(key, new Entry<>(factory, feature));
         return this;
     }
 
-    public OreWidget create(String id, ComponentContext context) {
+    public <T extends OreWidget> T create(WidgetKey<T> key, ComponentContext context) {
+        if (key == null) {
+            throw new NullPointerException("key");
+        }
         if (context == null) {
             throw new NullPointerException("context");
         }
-        Entry entry = entries.get(id);
+        Entry<T> entry = entry(key);
         if (entry == null) {
-            throw new IllegalArgumentException("unknown widget id: " + id);
+            throw new IllegalArgumentException("unknown widget key: " + key);
         }
-        if (entry.feature != null && !featureFlags.isEnabled(entry.feature)) {
+        if (entry.feature() != null && !featureFlags.isEnabled(entry.feature())) {
             return null;
         }
-        return entry.factory.create(context);
+        return entry.factory().create(context);
     }
 
-    public boolean contains(String id) {
-        return entries.containsKey(id);
+    public boolean contains(WidgetKey<?> key) {
+        return entries.containsKey(key);
     }
 
-    public Set<String> ids() {
+    public Set<WidgetKey<?>> keys() {
         return Set.copyOf(entries.keySet());
     }
 
-    private record Entry(IWidgetFactory factory, String feature) {
+    @SuppressWarnings("unchecked")
+    private <T extends OreWidget> Entry<T> entry(WidgetKey<T> key) {
+        return (Entry<T>) entries.get(key);
+    }
+
+    private record Entry<T extends OreWidget>(IWidgetFactory<T> factory, String feature) {
     }
 }

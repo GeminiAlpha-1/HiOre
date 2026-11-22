@@ -9,10 +9,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class ComponentTree {
+    private static final int SHIFT_MODIFIER = 1;
+    private static final float DIRECTION_EPSILON = 1f;
+
     private final OreWidget root;
     private final LayoutEngine engine = new LayoutEngine();
     private final OverlayManager overlayManager = new OverlayManager();
     private final List<OreWidget> focusables = new ArrayList<>();
+
+    private final List<WidgetFailure> rootFailures = new ArrayList<>();
     private OreWidget focused;
     private OreWidget captured;
     private OreWidget hovered;
@@ -39,8 +44,9 @@ public final class ComponentTree {
     }
 
     public List<WidgetFailure> failures() {
-        List<WidgetFailure> failures = new ArrayList<>();
+        List<WidgetFailure> failures = new ArrayList<>(rootFailures);
         collectFailures(root, failures);
+        failures.addAll(overlayManager.failures());
         return List.copyOf(failures);
     }
 
@@ -52,7 +58,10 @@ public final class ComponentTree {
             engine.compute(viewport);
             root.syncFrames();
         } catch (Throwable throwable) {
-            root.quarantine("layout", throwable);
+            if (rootFailures.isEmpty()) {
+                rootFailures.add(new WidgetFailure(root, "layout", throwable));
+            }
+            layoutChildrenIndividually(viewport);
             return;
         }
         collectFocusables(root);
@@ -63,6 +72,26 @@ public final class ComponentTree {
             focused = focusables.isEmpty() ? null : focusables.get(0);
             if (focused != null) {
                 focused.setFocused(true);
+            }
+        }
+    }
+
+    /**
+     * Fallback when the whole-tree layout fails: each child is laid out on its own so one broken
+     * subtree does not take its siblings down with it (P26-7A).
+     */
+    private void layoutChildrenIndividually(Rect2f viewport) {
+        for (OreWidget child : root.children()) {
+            if (child.isQuarantined()) {
+                continue;
+            }
+            try {
+                LayoutEngine childEngine = new LayoutEngine();
+                childEngine.setRoot(child.layoutNode());
+                childEngine.compute(viewport);
+                child.syncFrames();
+            } catch (Throwable throwable) {
+                child.quarantine("layout", throwable);
             }
         }
     }
@@ -86,11 +115,7 @@ public final class ComponentTree {
                 root.quarantine("renderBackground", throwable);
             }
         }
-        try {
-            overlayManager.renderBackground(ctx);
-        } catch (Throwable throwable) {
-            root.quarantine("overlayBackground", throwable);
-        }
+        overlayManager.renderBackground(ctx);
     }
 
     public void renderForeground(IRenderContext ctx) {
@@ -101,18 +126,22 @@ public final class ComponentTree {
                 root.quarantine("renderForeground", throwable);
             }
         }
-        try {
-            overlayManager.renderForeground(ctx);
-        } catch (Throwable throwable) {
-            root.quarantine("overlayForeground", throwable);
-        }
+        overlayManager.renderForeground(ctx);
     }
 
     public boolean dispatch(IInputEvent event) {
         if (event == null) {
             return false;
         }
+        if (event.kind() == IInputEvent.Kind.KEY_DOWN && event.code() == KeyCodes.ESCAPE) {
+            if (overlayManager.closeTop()) {
+                return true;
+            }
+        }
         if (overlayManager.dispatch(event)) {
+            return true;
+        }
+        if (event.kind() == IInputEvent.Kind.KEY_DOWN && overlayManager.topModal() != null) {
             return true;
         }
         switch (event.kind()) {
@@ -164,18 +193,7 @@ public final class ComponentTree {
                 }
             }
             case KEY_DOWN -> {
-                if (event.code() == KeyCodes.TAB) {
-                    return focusNext();
-                }
-                if (focused == null) {
-                    return false;
-                }
-                try {
-                    return focused.keyPressed(event.code(), event.modifiers());
-                } catch (Throwable throwable) {
-                    focused.quarantine("keyPressed", throwable);
-                    return false;
-                }
+                return dispatchKey(event);
             }
             case CHAR_TYPED -> {
                 if (focused == null) {
@@ -210,6 +228,29 @@ public final class ComponentTree {
         }
     }
 
+    private boolean dispatchKey(IInputEvent event) {
+        if (event.code() == KeyCodes.TAB) {
+            return focusNext((event.modifiers() & SHIFT_MODIFIER) != 0);
+        }
+        if (isDirection(event.code())) {
+            return focusDirectional(focusables, event.code());
+        }
+        if (focused == null) {
+            return false;
+        }
+        try {
+            return focused.keyPressed(event.code(), event.modifiers());
+        } catch (Throwable throwable) {
+            focused.quarantine("keyPressed", throwable);
+            return false;
+        }
+    }
+
+    private static boolean isDirection(int key) {
+        return key == KeyCodes.LEFT || key == KeyCodes.RIGHT
+                || key == KeyCodes.UP || key == KeyCodes.DOWN;
+    }
+
     private void updateHover(OreWidget target) {
         if (hovered == target) {
             return;
@@ -223,14 +264,74 @@ public final class ComponentTree {
         }
     }
 
-    private boolean focusNext() {
+    private boolean focusNext(boolean reverse) {
         if (focusables.isEmpty()) {
             return false;
         }
         int index = focused == null ? -1 : focusables.indexOf(focused);
-        int next = (index + 1) % focusables.size();
+        int step = reverse ? -1 : 1;
+        int next = Math.floorMod(index + step, focusables.size());
         setFocused(focusables.get(next));
         return true;
+    }
+
+    /**
+     * Spatial navigation: picks the nearest focusable in the requested direction, weighting the
+     * perpendicular offset so a straight neighbour always wins over a diagonal one (P26-7A).
+     */
+    private boolean focusDirectional(List<OreWidget> scope, int key) {
+        if (scope.isEmpty()) {
+            return false;
+        }
+        OreWidget current = focusedIn(scope);
+        if (current == null) {
+            setFocused(scope.get(0));
+            return true;
+        }
+        Rect2f source = current.bounds();
+        float sourceX = source.x() + source.width() * 0.5f;
+        float sourceY = source.y() + source.height() * 0.5f;
+        OreWidget best = null;
+        float bestScore = Float.MAX_VALUE;
+        for (OreWidget candidate : scope) {
+            if (candidate == current || candidate.isQuarantined()) {
+                continue;
+            }
+            Rect2f box = candidate.bounds();
+            float dx = box.x() + box.width() * 0.5f - sourceX;
+            float dy = box.y() + box.height() * 0.5f - sourceY;
+            boolean aligned = switch (key) {
+                case KeyCodes.LEFT -> dx < -DIRECTION_EPSILON;
+                case KeyCodes.RIGHT -> dx > DIRECTION_EPSILON;
+                case KeyCodes.UP -> dy < -DIRECTION_EPSILON;
+                case KeyCodes.DOWN -> dy > DIRECTION_EPSILON;
+                default -> false;
+            };
+            if (!aligned) {
+                continue;
+            }
+            float primary = (key == KeyCodes.LEFT || key == KeyCodes.RIGHT) ? Math.abs(dx) : Math.abs(dy);
+            float secondary = (key == KeyCodes.LEFT || key == KeyCodes.RIGHT) ? Math.abs(dy) : Math.abs(dx);
+            float score = primary + secondary * 2f;
+            if (score < bestScore) {
+                best = candidate;
+                bestScore = score;
+            }
+        }
+        if (best == null) {
+            return false;
+        }
+        setFocused(best);
+        return true;
+    }
+
+    private static OreWidget focusedIn(List<OreWidget> scope) {
+        for (OreWidget widget : scope) {
+            if (!widget.isQuarantined() && widget.isFocused()) {
+                return widget;
+            }
+        }
+        return null;
     }
 
     private void setFocused(OreWidget target) {

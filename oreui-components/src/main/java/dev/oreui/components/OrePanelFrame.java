@@ -3,14 +3,16 @@ package dev.oreui.components;
 import dev.oreui.components.platform.IRenderContext;
 import dev.oreui.components.platform.IText;
 import dev.oreui.components.platform.TextMetrics;
+import dev.oreui.theme.SizeToken;
+import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
 import dev.oreui.theme.Space;
 import dev.oreui.theme.TypeRole;
 
 public final class OrePanelFrame extends OreWidget {
-    private static final float TITLE_HEIGHT = 22f;
-    private static final float CLOSE_SIZE = 12f;
-    private static final float BORDER = 1f;
+    private static final float TITLE_HEIGHT = SizeToken.PANEL_TITLE_H.value();
+    private static final float CLOSE_SIZE = Space.MD.value();
+    private static final float BORDER = Border.HAIRLINE.value();
 
     private IText title;
     private OreWidget content;
@@ -23,7 +25,7 @@ public final class OrePanelFrame extends OreWidget {
     public OrePanelFrame(ComponentContext context, IText title) {
         super(context);
         this.title = title;
-        style().width(260f).height(160f);
+        style().width(SizeToken.PANEL_MIN_WIDTH.value()).height(SizeToken.TAB_WIDTH_LG.value());
     }
 
     public IText title() {
@@ -111,7 +113,7 @@ public final class OrePanelFrame extends OreWidget {
             float inset = BORDER + pad;
             content.layoutNode().frame().set(bounds().x() + inset,
                     bounds().y() + TITLE_HEIGHT + Space.XS.value(),
-                    bounds().width() - inset * 2f,
+                    bounds().width() - inset * Border.THICK.value(),
                     bounds().height() - TITLE_HEIGHT - Space.XS.value() - inset);
             content.syncFrames();
         }
@@ -125,10 +127,10 @@ public final class OrePanelFrame extends OreWidget {
         float h = bounds().height();
         fill(ctx, ColorRole.SURFACE_BASE, x, y, w, h);
         outline(ctx, ColorRole.BORDER_OUTER, x, y, w, h, BORDER);
-        fill(ctx, ColorRole.SURFACE_CARD, x + BORDER, y + BORDER, w - BORDER * 2f, TITLE_HEIGHT - BORDER);
-        float closeX = x + w - CLOSE_SIZE - 4f;
+        fill(ctx, ColorRole.SURFACE_CARD, x + BORDER, y + BORDER, w - BORDER * Border.THICK.value(), TITLE_HEIGHT - BORDER);
+        float closeX = x + w - CLOSE_SIZE - Space.XS.value();
         float closeY = y + (TITLE_HEIGHT - CLOSE_SIZE) * 0.5f;
-        fill(ctx, ColorRole.ICON_MUTED, closeX + 3f, closeY + 3f, CLOSE_SIZE - 6f, 2f);
+        fill(ctx, ColorRole.ICON_MUTED, closeX + (Border.THICK.value() + Border.HAIRLINE.value()), closeY + (Border.THICK.value() + Border.HAIRLINE.value()), CLOSE_SIZE - (Space.XS.value() + Space.XXS.value()), Border.THICK.value());
         super.renderBackground(ctx);
     }
 
@@ -136,15 +138,15 @@ public final class OrePanelFrame extends OreWidget {
     public void renderForeground(IRenderContext ctx) {
         if (title != null) {
             TextMetrics metrics = context.textMeasurer().measure(title, TypeRole.LABEL, 0f);
-            text(ctx, title, bounds().x() + 10f,
-                    textCenterY(bounds().y() + 1f, Math.max(1f, TITLE_HEIGHT - 2f), metrics),
+            text(ctx, title, bounds().x() + (Space.SM.value() + Space.XXS.value()),
+                    textCenterY(bounds().y() + Border.HAIRLINE.value(), Math.max(Border.HAIRLINE.value(), TITLE_HEIGHT - Border.THICK.value()), metrics),
                     TypeRole.LABEL, ColorRole.TEXT_PRIMARY);
         }
         super.renderForeground(ctx);
     }
 
     private boolean inCloseButton(float x, float y) {
-        float closeX = bounds().right() - CLOSE_SIZE - 4f;
+        float closeX = bounds().right() - CLOSE_SIZE - Space.XS.value();
         float closeY = bounds().y() + (TITLE_HEIGHT - CLOSE_SIZE) * 0.5f;
         return x >= closeX && x < closeX + CLOSE_SIZE && y >= closeY && y < closeY + CLOSE_SIZE;
     }

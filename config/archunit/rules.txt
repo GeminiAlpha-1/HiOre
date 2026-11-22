@@ -1,12 +1,16 @@
 HiOre ArchUnit guard rules
 ==========================
 
-Implementation : src/test/java/dev/oreui/arch/ModuleBoundaryTest.java
+Implementation : src/test/java/dev/oreui/arch/ModuleBoundaryTest.java (root, pure-Java modules)
+                 oreui-adapter-262/src/test/java/dev/oreui/adapter262/AdapterBoundaryTest.java
+                 oreui-testmod/src/test/java/dev/oreui/testmod/TestmodBoundaryTest.java
 Negative proof : src/test/java/dev/oreui/arch/ArchRuleNegativeTest.java
 Fixtures       : src/test/java/dev/oreui/core/fixture, layout/fixture, theme/fixture,
-                 components/fixture, consumertest/ConsumerLeak, adapter262/fixture
+                 components/fixture, components/internal (negative target), consumertest/ConsumerLeak,
+                 consumertest/ConsumerComponentLeak, consumertest/ConsumerRenderLeak,
+                 adapter262/fixture
 
-Executed by    : ./gradlew check (root :test, JUnit 5 + ArchUnit 1.5.1)
+Executed by    : ./gradlew check (JUnit 5 + ArchUnit 1.5.1)
 
 Rules
 -----
@@ -15,9 +19,16 @@ Rules
 3. layout depends only on core (no game, theme, components or adapter).
 4. theme depends only on core (no game, layout, components or adapter).
 5. components are game-free and never depend on adapter262.
-6. code outside components.internal never depends on components.internal.
-7. consumer-test depends only on dev.oreui.api (no core/layout/theme/components/adapter).
-8. adapter262 never depends on components.internal.
+6. code outside components.internal never depends on components.internal
+   (empty in production; proven by the negative target fixture).
+7. consumer-test may only use dev.oreui.api and dev.oreui.components.scene
+   (no core/layout/theme/adapter/testmod, no other components packages).
+8. adapter262 never depends on components.internal or testmod.
+9. api/consumer/scene never reference dev.oreui.components.platform.IRenderContext;
+   only OreWidget protected helpers submit primitives.
 
 Fixtures are excluded from the automatic scan by ExcludeTestFixtures and are
 imported explicitly by ArchRuleNegativeTest, which asserts each rule throws.
+
+Note: adapter262/testmod rules run inside their own modules because Loom products
+are not on the root test classpath (P26-1).
