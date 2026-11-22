@@ -4,6 +4,7 @@ import dev.oreui.components.platform.IRenderContext;
 import dev.oreui.components.render.OreCustomRender;
 import dev.oreui.core.geom.Insets;
 import dev.oreui.layout.LayoutStyle;
+import dev.oreui.theme.AssetKey;
 import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
 import dev.oreui.theme.Space;
@@ -15,6 +16,7 @@ public final class OreSurface extends OreWidget {
 
     private SurfaceVariant variant;
     private OreCustomRender customRender;
+    private AssetKey backgroundAsset;
 
     public OreSurface(ComponentContext context, SurfaceVariant variant) {
         super(context);
@@ -41,6 +43,20 @@ public final class OreSurface extends OreWidget {
         return this;
     }
 
+    /**
+     * Opts this surface into asset-backed rendering. When the platform reports the key as missing,
+     * the surface draws a visible danger-coloured placeholder block instead of the stock fill
+     * (P30-13).
+     */
+    public OreSurface setBackgroundAsset(AssetKey asset) {
+        this.backgroundAsset = asset;
+        return this;
+    }
+
+    public AssetKey backgroundAsset() {
+        return backgroundAsset;
+    }
+
     @Override
     public void renderBackground(IRenderContext ctx) {
         float x = bounds().x();
@@ -63,6 +79,11 @@ public final class OreSurface extends OreWidget {
                 fill(ctx, ColorRole.WELL_RIM, x, y + h - BORDER, w, BORDER);
                 outline(ctx, ColorRole.BORDER_OUTER, x, y, w, h, BORDER);
             }
+        }
+        if (backgroundAsset != null && context.resourceProvider() != null
+                && context.resourceProvider().isMissing(backgroundAsset)) {
+            fill(ctx, ColorRole.DANGER_DEFAULT, x, y, w, h);
+            outline(ctx, ColorRole.BORDER_OUTER, x, y, w, h, BORDER);
         }
         super.renderBackground(ctx);
     }

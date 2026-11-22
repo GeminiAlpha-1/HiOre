@@ -13,8 +13,8 @@ Bedrock OreUI-style UI library for **Minecraft Java Edition 26.2** on Fabric. Cl
 - Pixel-aligned rendering at GUI scale 1/2/3/Auto, plus an independent `OreGuiScale` override.
 - CJK-aware text geometry, measured ink baselines and Chinese IME through a hosted vanilla `EditBox`.
 - Declarative layout tree on top of vendored taffy (Flex/Block), with dirty-node recomputation.
-- Per-widget fault isolation for update/layout/render/input/overlay; a failing control is quarantined without stopping the frame.
-- Layered overlay stack (content/popup/tooltip/toast/modal), globally unique tooltips, bounded toast queue, spatial keyboard navigation and Esc dismissal.
+- Per-widget fault isolation for update/layout/render/input (including hit testing)/overlay; a failing control is quarantined without stopping the frame.
+- Layered overlay stack (content/popup/tooltip/toast/modal), globally unique delayed/wrapping tooltips, auto-expiring bounded toast queue, spatial keyboard navigation and Esc dismissal.
 - Built-in `Minecraft Ten` and `HarmonyOS Sans` fonts with runtime hot switching.
 
 ## Requirements
@@ -76,7 +76,7 @@ protected void init() {
 
 `SceneBuilder` exposes all 29 widgets, token-based sizing and inline callbacks; `OreScene` / `OreCanvas` remain the minimal compile-time facade for third parties that cannot reference the adapter. Business drawing beyond the stock widgets goes through `OreCustomRender` on `OreSurface` — never through `IRenderContext`.
 
-`oreui-testmod` renders `OreComponentShowcaseScreen` (all 29 controls, component names labelled) and `OreSceneDemoScreen` (one-call declarative mount). Run with `./gradlew :oreui-testmod:runClient`; `Esc` returns to the title screen and `F8` reopens the showcase.
+`oreui-testmod` renders `OreComponentShowcaseScreen` (13 pages, all 29 controls, component names labelled) and `OreSceneDemoScreen` (one-call declarative mount). Run with `./gradlew :oreui-testmod:runClient`; `Esc` returns to the title screen and `F8` reopens the showcase.
 
 ## Build
 
@@ -93,11 +93,11 @@ Requires JDK 25. The Gradle 9.8.2 wrapper is included.
 | Suite | Tests |
 | :--- | :--- |
 | `oreui-core` | 57 |
-| `oreui-layout` | 37 (includes layout budgets, flex shrink and intrinsic height measurement) |
+| `oreui-layout` | 37 (includes layout budgets and intrinsic height measurement) |
 | `oreui-theme` | 19 |
-| `oreui-components` | 91 |
-| `oreui-adapter-262` | 14 |
-| root (`ArchUnit`) | 24 |
+| `oreui-components` | 105 |
+| `oreui-adapter-262` | 15 |
+| root (`ArchUnit`) | 27 |
 | `oreui-testmod` | 1 |
 
 ## License and disclaimer

@@ -3,16 +3,21 @@ package dev.oreui.components;
 import dev.oreui.components.platform.IRenderContext;
 import dev.oreui.components.platform.IText;
 import dev.oreui.components.platform.TextMetrics;
-import dev.oreui.theme.SizeToken;
 import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
+import dev.oreui.theme.Motion;
+import dev.oreui.theme.SizeToken;
 import dev.oreui.theme.Space;
 import dev.oreui.theme.TypeRole;
 
 public final class OreToast extends OreWidget {
+    private static final float FADE_IN_SECONDS = Motion.SLOW.millis() / 1000f;
+    private static final float FADE_OUT_SECONDS = Motion.FAST.millis() / 1000f;
+
     private final IText text;
     private final ToastSeverity severity;
     private float remaining;
+    private float age;
 
     public OreToast(ComponentContext context, IText text, ToastSeverity severity) {
         super(context);
@@ -21,8 +26,13 @@ public final class OreToast extends OreWidget {
         style().width(SizeToken.TOAST_WIDTH.value()).height(SizeToken.TOAST_MIN_HEIGHT.value());
     }
 
+    public void show() {
+        show(Motion.TOAST_DWELL.millis() / 1000f);
+    }
+
     public void show(float seconds) {
         remaining = seconds;
+        age = 0f;
     }
 
     public float remaining() {
@@ -39,32 +49,57 @@ public final class OreToast extends OreWidget {
 
     @Override
     public void update(float deltaSeconds) {
+        if (remaining <= 0f) {
+            return;
+        }
+        age += deltaSeconds;
         remaining = Math.max(0f, remaining - deltaSeconds);
+    }
+
+    private float alpha() {
+        if (remaining <= 0f) {
+            return 0f;
+        }
+        float fadeIn = Math.min(1f, age / FADE_IN_SECONDS);
+        float fadeOut = Math.min(1f, remaining / FADE_OUT_SECONDS);
+        return Math.min(fadeIn, fadeOut);
     }
 
     @Override
     public void renderBackground(IRenderContext ctx) {
-        if (remaining <= 0f) {
+        float alpha = alpha();
+        if (alpha <= 0f) {
             return;
         }
-        fill(ctx, ColorRole.SURFACE_CARD, bounds().x(), bounds().y(), bounds().width(), bounds().height());
-        outline(ctx, ColorRole.BORDER_OUTER, bounds().x(), bounds().y(), bounds().width(), bounds().height(), Border.HAIRLINE.value());
-        fill(ctx, ColorRole.BEVEL_LIGHT, bounds().x() + (Space.XS.value() + Border.HAIRLINE.value()), bounds().y() + Border.HAIRLINE.value(),
-                bounds().width() - (Space.XS.value() + Space.XXS.value()), Border.HAIRLINE.value());
-        fill(ctx, ColorRole.BEVEL_DARK, bounds().x() + (Space.XS.value() + Border.HAIRLINE.value()), bounds().y() + bounds().height() - Border.THICK.value(),
-                bounds().width() - (Space.XS.value() + Space.XXS.value()), Border.HAIRLINE.value());
-        fill(ctx, accent(), bounds().x() + Border.HAIRLINE.value(), bounds().y() + Border.HAIRLINE.value(), Space.XS.value(), bounds().height() - Border.THICK.value());
+        ctx.pushOpacity(alpha);
+        try {
+            fill(ctx, ColorRole.SURFACE_CARD, bounds().x(), bounds().y(), bounds().width(), bounds().height());
+            outline(ctx, ColorRole.BORDER_OUTER, bounds().x(), bounds().y(), bounds().width(), bounds().height(), Border.HAIRLINE.value());
+            fill(ctx, ColorRole.BEVEL_LIGHT, bounds().x() + (Space.XS.value() + Border.HAIRLINE.value()), bounds().y() + Border.HAIRLINE.value(),
+                    bounds().width() - (Space.XS.value() + Space.XXS.value()), Border.HAIRLINE.value());
+            fill(ctx, ColorRole.BEVEL_DARK, bounds().x() + (Space.XS.value() + Border.HAIRLINE.value()), bounds().y() + bounds().height() - Border.THICK.value(),
+                    bounds().width() - (Space.XS.value() + Space.XXS.value()), Border.HAIRLINE.value());
+            fill(ctx, accent(), bounds().x() + Border.HAIRLINE.value(), bounds().y() + Border.HAIRLINE.value(), Space.XS.value(), bounds().height() - Border.THICK.value());
+        } finally {
+            ctx.popOpacity();
+        }
     }
 
     @Override
     public void renderForeground(IRenderContext ctx) {
-        if (remaining <= 0f) {
+        float alpha = alpha();
+        if (alpha <= 0f) {
             return;
         }
         TextMetrics metrics = context.textMeasurer().measure(text, TypeRole.LABEL, 0f);
-        text(ctx, text, bounds().x() + (Space.SM.value() + Space.XXS.value()),
-                textCenterY(bounds().y() + Border.HAIRLINE.value(), Math.max(Border.HAIRLINE.value(), bounds().height() - Border.THICK.value()), metrics),
-                TypeRole.LABEL, ColorRole.TEXT_PRIMARY);
+        ctx.pushOpacity(alpha);
+        try {
+            text(ctx, text, bounds().x() + (Space.SM.value() + Space.XXS.value()),
+                    textCenterY(bounds().y() + Border.HAIRLINE.value(), Math.max(Border.HAIRLINE.value(), bounds().height() - Border.THICK.value()), metrics),
+                    TypeRole.LABEL, ColorRole.TEXT_PRIMARY);
+        } finally {
+            ctx.popOpacity();
+        }
     }
 
     private ColorRole accent() {

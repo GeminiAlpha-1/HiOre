@@ -145,6 +145,24 @@ class ModuleBoundaryTest {
             });
 
     /**
+     * P30-14: time must come from {@code ITimeSource}; pure-Java production code may not read the
+     * system clock directly. The adapter owns the platform clock implementation.
+     */
+    @ArchTest
+    static final ArchRule noSystemNanoTime = noClasses()
+            .that().resideInAnyPackage("dev.oreui.core..", "dev.oreui.layout..",
+                    "dev.oreui.theme..", "dev.oreui.components..", "dev.oreui.api..",
+                    "dev.oreui.consumertest..")
+            .should().callMethod(System.class, "nanoTime");
+
+    @ArchTest
+    static final ArchRule noSystemCurrentTimeMillis = noClasses()
+            .that().resideInAnyPackage("dev.oreui.core..", "dev.oreui.layout..",
+                    "dev.oreui.theme..", "dev.oreui.components..", "dev.oreui.api..",
+                    "dev.oreui.consumertest..")
+            .should().callMethod(System.class, "currentTimeMillis");
+
+    /**
      * Mirrors the adapter-local guard; the rule stays empty here because adapter classes are not on
      * the root test classpath. {@link ArchRuleNegativeTest} proves it rejects a violation.
      */

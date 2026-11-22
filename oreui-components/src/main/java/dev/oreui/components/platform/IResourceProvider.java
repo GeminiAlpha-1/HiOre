@@ -8,6 +8,14 @@ public interface IResourceProvider {
 
     NineSliceInfo nineSlice(AssetKey key, Insets insets);
 
+    /**
+     * Whether the platform had to fall back to its missing-asset placeholder for this key
+     * (P30-13). Widgets use this to render a visible placeholder block.
+     */
+    default boolean isMissing(AssetKey key) {
+        return false;
+    }
+
     record SpriteInfo(String id, int width, int height) {
         public SpriteInfo {
             if (id == null) {

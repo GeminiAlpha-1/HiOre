@@ -11,8 +11,7 @@ public enum SizeToken {
     ICON_SM(8),
     ICON_MD(12),
     ICON_LG(16),
-    PROGRESS_HEIGHT_SM(6),
-    PROGRESS_HEIGHT_MD(12),
+
     SLIDER_TRACK(6),
     SLIDER_WIDTH(180),
     TOGGLE_TRACK(13),
@@ -25,7 +24,7 @@ public enum SizeToken {
     TAB_WIDTH_SM(96),
     TAB_WIDTH_MD(128),
     TAB_WIDTH_LG(160),
-    TAB_HEIGHT_SM(20),
+
     TAB_HEIGHT_MD(24),
     TAB_HEIGHT_LG(28),
     TAB_STRIP_WIDTH(140),
@@ -38,7 +37,7 @@ public enum SizeToken {
     MODAL_W_MD(320),
     PANEL_TITLE_H(22),
     CHOICE_INNER(12),
-    DROPDOWN_ITEM_H(17),
+
     BADGE_MIN_WIDTH(80),
     CONTEXT_MENU_MIN_WIDTH(80),
     MODAL_OK_W(60),

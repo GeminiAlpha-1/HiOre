@@ -3,6 +3,7 @@ package dev.oreui.components;
 import dev.oreui.components.platform.IClipboard;
 import dev.oreui.components.platform.IGameObjectRenderer;
 import dev.oreui.components.platform.IKeybindBridge;
+import dev.oreui.components.platform.IResourceProvider;
 import dev.oreui.components.platform.ISoundPlayer;
 import dev.oreui.components.platform.ITextMeasurer;
 import dev.oreui.components.platform.ITextSource;
@@ -18,6 +19,7 @@ public final class ComponentContext {
     private final IKeybindBridge keybind;
     private final ITimeSource time;
     private final IGameObjectRenderer gameObjectRenderer;
+    private IResourceProvider resourceProvider;
 
     public ComponentContext(OreTheme theme, ITextSource textSource, ITextMeasurer textMeasurer,
                             IClipboard clipboard, ISoundPlayer sound,
@@ -67,5 +69,18 @@ public final class ComponentContext {
 
     public IGameObjectRenderer gameObjectRenderer() {
         return gameObjectRenderer;
+    }
+
+    /**
+     * Optional resource provider injected by the platform adapter (P30-13). Widgets that opt into
+     * asset-backed rendering use it to distinguish a real asset from the missing placeholder.
+     */
+    public ComponentContext setResourceProvider(IResourceProvider provider) {
+        this.resourceProvider = provider;
+        return this;
+    }
+
+    public IResourceProvider resourceProvider() {
+        return resourceProvider;
     }
 }

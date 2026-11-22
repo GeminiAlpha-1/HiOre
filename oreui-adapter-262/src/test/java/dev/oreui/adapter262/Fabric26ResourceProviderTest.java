@@ -6,6 +6,8 @@ import dev.oreui.theme.AssetKey;
 import dev.oreui.theme.OreTokens;
 import org.junit.jupiter.api.Test;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class Fabric26ResourceProviderTest {
@@ -30,5 +32,22 @@ class Fabric26ResourceProviderTest {
         assertEquals("oreui:missing", provider.sprite(AssetKey.PANEL_NINE_SLICE, 8, 8).id());
         assertEquals("oreui:missing", provider.nineSlice(AssetKey.SHADER_SDF_UI,
                 new Insets(1f, 1f, 1f, 1f)).id());
+    }
+
+    @Test
+    void cachesResolvedIdsUntilInvalidated() {
+        AtomicInteger lookups = new AtomicInteger();
+        Fabric26ResourceProvider provider = new Fabric26ResourceProvider(OreTokens.DARK, id -> {
+            lookups.incrementAndGet();
+            return true;
+        });
+
+        assertEquals("oreui:sdf_ui", provider.sprite(AssetKey.SHADER_SDF_UI, 8, 8).id());
+        assertEquals("oreui:sdf_ui", provider.sprite(AssetKey.SHADER_SDF_UI, 8, 8).id());
+        assertEquals(1, lookups.get());
+
+        provider.invalidate();
+        provider.sprite(AssetKey.SHADER_SDF_UI, 8, 8);
+        assertEquals(2, lookups.get());
     }
 }

@@ -97,14 +97,23 @@ public final class ComponentTree {
     }
 
     public void update(float deltaSeconds) {
-        if (root.isQuarantined()) {
-            return;
+        if (!root.isQuarantined()) {
+            try {
+                root.update(deltaSeconds);
+            } catch (Throwable throwable) {
+                root.quarantine("update", throwable);
+            }
         }
-        try {
-            root.update(deltaSeconds);
-        } catch (Throwable throwable) {
-            root.quarantine("update", throwable);
-        }
+        overlayManager.update(deltaSeconds);
+    }
+
+    /**
+     * Marks the tree dirty so the next layout pass re-resolves geometry after a viewport, language
+     * or resource reload (P30-12). Text coherency additionally requires the platform text measurer
+     * to drop its glyph cache.
+     */
+    public void invalidate() {
+        root.markDirty();
     }
 
     public void renderBackground(IRenderContext ctx) {

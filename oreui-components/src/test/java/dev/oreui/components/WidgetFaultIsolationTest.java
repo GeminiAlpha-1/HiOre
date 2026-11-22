@@ -57,6 +57,26 @@ class WidgetFaultIsolationTest {
         assertFalse(probe.clicked);
     }
 
+    @Test
+    void hitTestFailureQuarantinesOnlyFailingWidget() {
+        ComponentContext context = TestFixtures.context();
+        FaultyWidget faulty = new FaultyWidget(context, FaultPhase.HIT_TEST);
+        ProbeWidget probe = new ProbeWidget(context);
+        OreSurface root = new OreSurface(context, SurfaceVariant.PANEL);
+        root.style().width(240f).height(180f);
+        root.addChild(faulty);
+        root.addChild(probe);
+        ComponentTree tree = new ComponentTree(root);
+        tree.layout(new Rect2f(0f, 0f, 240f, 180f));
+
+        OreWidget hit = root.hitTest(faulty.bounds().x() + 1f, faulty.bounds().y() + 1f);
+
+        assertTrue(faulty.isQuarantined());
+        assertEquals("hitTest", faulty.failure().phase());
+        assertEquals(root, hit);
+        assertFalse(probe.clicked);
+    }
+
     private static ComponentTree tree(FaultyWidget faulty, ProbeWidget probe) {
         OreSurface root = new OreSurface(faulty.context, SurfaceVariant.PANEL);
         root.style().width(240f).height(180f);
@@ -70,7 +90,8 @@ class WidgetFaultIsolationTest {
     private enum FaultPhase {
         UPDATE,
         RENDER,
-        INPUT
+        INPUT,
+        HIT_TEST
     }
 
     private static final class FaultyWidget extends OreWidget {
@@ -87,6 +108,14 @@ class WidgetFaultIsolationTest {
             if (phase == FaultPhase.UPDATE) {
                 throw new IllegalStateException("update failure");
             }
+        }
+
+        @Override
+        public OreWidget hitTest(float x, float y) {
+            if (phase == FaultPhase.HIT_TEST) {
+                throw new IllegalStateException("hitTest failure");
+            }
+            return super.hitTest(x, y);
         }
 
         @Override

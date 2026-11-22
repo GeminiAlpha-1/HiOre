@@ -21,11 +21,14 @@ Rules
 5. components are game-free and never depend on adapter262.
 6. code outside components.internal never depends on components.internal
    (empty in production; proven by the negative target fixture).
-7. consumer-test may only use dev.oreui.api and dev.oreui.components.scene
-   (no core/layout/theme/adapter/testmod, no other components packages).
+7. consumer-test may only use dev.oreui.api, dev.oreui.components.scene and
+   dev.oreui.components.layout (plus OreWidget/ComponentContext safe bases;
+   no core/layout/theme/adapter/testmod).
 8. adapter262 never depends on components.internal or testmod.
 9. api/consumer/scene never reference dev.oreui.components.platform.IRenderContext;
    only OreWidget protected helpers submit primitives.
+10. production code outside adapter262 takes time only from ITimeSource;
+    no System.nanoTime()/currentTimeMillis() calls.
 
 Fixtures are excluded from the automatic scan by ExcludeTestFixtures and are
 imported explicitly by ArchRuleNegativeTest, which asserts each rule throws.

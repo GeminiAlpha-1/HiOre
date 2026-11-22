@@ -24,18 +24,31 @@ public final class Fabric26TextMeasurer implements ITextMeasurer {
     private final Map<String, Ink> bodyInk = new HashMap<>();
     private final Map<String, Ink> displayInk = new HashMap<>();
     private int fontGeneration = OreFonts.generation();
+    private int textGeneration;
 
     public Fabric26TextMeasurer(ITextSource textSource, OreTheme theme) {
         this.textSource = textSource;
         this.theme = theme;
     }
 
+    /**
+     * Drops glyph ink caches after a language/resource reload or font switch (P30-12).
+     */
+    public void invalidate() {
+        bodyInk.clear();
+        displayInk.clear();
+        fontGeneration = OreFonts.generation();
+        textGeneration = textSource.generation();
+    }
+
     @Override
     public TextMetrics measure(IText text, TypeRole role, float maxWidth) {
-        int generation = OreFonts.generation();
-        if (generation != fontGeneration) {
-            fontGeneration = generation;
+        int font = OreFonts.generation();
+        if (font != fontGeneration || textSource.generation() != textGeneration) {
+            fontGeneration = font;
+            textGeneration = textSource.generation();
             bodyInk.clear();
+            displayInk.clear();
         }
         String resolved = textSource.resolve(text);
         TypeStyle style = theme.type(role);

@@ -57,7 +57,7 @@ import dev.oreui.components.TooltipPlacement;
 import dev.oreui.components.platform.IGameObjectRenderer.IItemHandle;
 import dev.oreui.components.platform.IText;
 import dev.oreui.layout.LayoutStyle;
-import dev.oreui.theme.Border;
+
 import dev.oreui.theme.ButtonVariant;
 import dev.oreui.theme.OreTheme;
 import dev.oreui.theme.OreTokens;
@@ -369,7 +369,7 @@ public final class SceneBuilder implements OreScene {
     public SceneBuilder toast(String text, ToastSeverity severity) {
         return add(ctx -> {
             OreToast toast = new OreToast(ctx, new LiteralText(text), severity);
-            toast.show(Border.THICK.value() + Border.HAIRLINE.value());
+            toast.show();
             return toast;
         });
     }

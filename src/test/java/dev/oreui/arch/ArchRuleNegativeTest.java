@@ -11,6 +11,7 @@ import dev.oreui.consumertest.ConsumerLeak;
 import dev.oreui.consumertest.ConsumerRenderLeak;
 import dev.oreui.consumertest.ConsumerSmoke;
 import dev.oreui.core.fixture.CoreAwtLeak;
+import dev.oreui.core.fixture.SystemTimeLeak;
 import dev.oreui.layout.LayoutModule;
 import dev.oreui.layout.fixture.LayoutMcLeak;
 import dev.oreui.theme.fixture.ThemeLayoutLeak;
@@ -85,6 +86,14 @@ class ArchRuleNegativeTest {
         JavaClasses classes = IMPORTER.importClasses(BareFloatWidget.class);
         assertThrows(AssertionError.class,
                 () -> ModuleBoundaryTest.publicConstructorsAvoidBareFloatDimensions.check(classes));
+    }
+
+    @Test
+    void coreRejectsDirectSystemClock() {
+        JavaClasses classes = IMPORTER.importClasses(SystemTimeLeak.class);
+        assertThrows(AssertionError.class, () -> ModuleBoundaryTest.noSystemNanoTime.check(classes));
+        assertThrows(AssertionError.class,
+                () -> ModuleBoundaryTest.noSystemCurrentTimeMillis.check(classes));
     }
 
     @Test

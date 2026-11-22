@@ -5,6 +5,7 @@ import dev.oreui.components.platform.IGameObjectRenderer;
 import dev.oreui.components.platform.IKeybindBridge;
 import dev.oreui.components.platform.ISoundPlayer;
 import dev.oreui.components.platform.ITextMeasurer;
+import dev.oreui.components.platform.ITextSource;
 import dev.oreui.components.platform.ITimeSource;
 
 import dev.oreui.components.platform.TextMetrics;
@@ -18,10 +19,18 @@ final class TestFixtures {
     }
 
     static ComponentContext context() {
-        return context(null);
+        return context(null, text -> text.key());
     }
 
     static ComponentContext context(IGameObjectRenderer gameObjectRenderer) {
+        return context(gameObjectRenderer, text -> text.key());
+    }
+
+    static ComponentContext context(ITextSource textSource) {
+        return context(null, textSource);
+    }
+
+    static ComponentContext context(IGameObjectRenderer gameObjectRenderer, ITextSource textSource) {
         ITextMeasurer measurer = (text, role, maxWidth) -> {
             String value = text.key();
             int width = value.length() * 6;
@@ -65,7 +74,7 @@ final class TestFixtures {
             }
         };
         ITimeSource time = () -> 0.016f;
-        return new ComponentContext(OreTokens.DARK, text -> text.key(), measurer,
+        return new ComponentContext(OreTokens.DARK, textSource, measurer,
                 clipboard, sound, keybind, time, gameObjectRenderer);
     }
 

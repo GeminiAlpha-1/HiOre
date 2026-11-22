@@ -116,7 +116,7 @@ public final class OreComponentShowcaseScreen extends Screen {
     private static final String[] PAGE_NAMES = {
             "基础原子", "表单控件", "反馈与文本", "导航控件", "滚动与浮层入口",
             "复合容器", "游戏物品", "游戏实体与面板", "模态宿主",
-            "标签页（水平）", "标签页（垂直）"
+            "标签页（水平）", "标签页（垂直）", "页面布局模板", "图标点阵"
     };
     private static final int INITIAL_PAGE = Integer.getInteger("orui.page", 0);
 
@@ -246,6 +246,20 @@ public final class OreComponentShowcaseScreen extends Screen {
         showPage(Math.floorMod(pageIndex + delta, pages.size()));
     }
 
+    public int pageCount() {
+        return pages.size();
+    }
+
+    /**
+     * Selects a page by index for automated screenshot runs (P30-22).
+     */
+    public void selectPage(int index) {
+        if (index < 0 || index >= pages.size()) {
+            return;
+        }
+        showPage(index);
+    }
+
     private void showPage(int index) {
         pageIndex = index;
         while (!stage.children().isEmpty()) {
@@ -257,8 +271,9 @@ public final class OreComponentShowcaseScreen extends Screen {
     }
 
     private void updatePageLabel() {
+        String name = pageIndex >= 0 && pageIndex < PAGE_NAMES.length ? PAGE_NAMES[pageIndex] : "未命名页";
         pageLabel.setText(new LiteralText("第 " + (pageIndex + 1) + " / " + pages.size()
-                + " 页 · " + PAGE_NAMES[pageIndex]));
+                + " 页 · " + name));
     }
 
     public void tickFrame() {
@@ -516,10 +531,10 @@ public final class OreComponentShowcaseScreen extends Screen {
         openMenu.style().width(160f);
         menuRow.addChild(openMenu);
 
-        Box tooltipRow = card(context, page, "OreTooltip", "BOTTOM，内联展示", 24f);
+        Box tooltipRow = card(context, page, "OreTooltip", "BOTTOM，内联展示", 30f);
         OreTooltip tooltip = new OreTooltip(context, new LiteralText("OreTooltip：这是提示文本"),
                 TooltipPlacement.BOTTOM);
-        tooltip.style().width(220f).height(24f);
+        tooltip.style().width(200f).height(26f);
         tooltip.setShown(true);
         tooltipRow.addChild(tooltip);
 

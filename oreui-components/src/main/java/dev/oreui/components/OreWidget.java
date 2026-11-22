@@ -170,19 +170,31 @@ public abstract class OreWidget {
             if (child.isQuarantined()) {
                 continue;
             }
-            if (child.contains(x, y)) {
-                OreWidget hit = child.hitTest(x, y);
-                if (hit != null) {
-                    return hit;
+            try {
+                if (child.contains(x, y)) {
+                    OreWidget hit = child.hitTest(x, y);
+                    if (hit != null) {
+                        return hit;
+                    }
                 }
+            } catch (Throwable throwable) {
+                child.quarantine("hitTest", throwable);
             }
         }
         return contains(x, y) ? this : null;
     }
 
     public boolean contains(float x, float y) {
-        return !isQuarantined() && !bounds.isEmpty() && x >= bounds.x() && x < bounds.right()
-                && y >= bounds.y() && y < bounds.bottom();
+        if (isQuarantined()) {
+            return false;
+        }
+        try {
+            return !bounds.isEmpty() && x >= bounds.x() && x < bounds.right()
+                    && y >= bounds.y() && y < bounds.bottom();
+        } catch (Throwable throwable) {
+            quarantine("contains", throwable);
+            return false;
+        }
     }
 
     public boolean isFocusable() {

@@ -64,6 +64,26 @@ public final class OverlayManager {
     }
 
     /**
+     * Advances every overlay with per-overlay isolation. Expired toasts are removed so the bounded
+     * queue drains without help from the caller (P30-7).
+     */
+    public void update(float deltaSeconds) {
+        for (int i = entries.size() - 1; i >= 0; i--) {
+            Entry entry = entries.get(i);
+            try {
+                entry.widget().update(deltaSeconds);
+            } catch (Throwable throwable) {
+                quarantine(entry, "overlayUpdate", throwable);
+                continue;
+            }
+            if (entry.layer() == Layer.TOAST && entry.widget() instanceof OreToast toast
+                    && toast.remaining() <= 0f) {
+                entries.remove(i);
+            }
+        }
+    }
+
+    /**
      * Closes the topmost dismissible overlay (popup or modal). Content/tooltip/toast layers are not
      * closed by Esc so ephemeral feedback keeps its own lifetime (ADR-12/ADR-23).
      */

@@ -54,8 +54,14 @@ loom {
             if (project.hasProperty('oruiResizeTest')) {
                 vmArg "-Dorui.resizeTest=${project.property('oruiResizeTest')}"
             }
+            if (project.hasProperty('oruiPages')) {
+                vmArg "-Dorui.pages=${project.property('oruiPages')}"
+            }
             if (System.getProperty('orui.smoke') != null) {
                 vmArg "-Dorui.smoke=${System.getProperty('orui.smoke')}"
+            }
+            if (System.getProperty('orui.pages') != null) {
+                vmArg "-Dorui.pages=${System.getProperty('orui.pages')}"
             }
         }
     }

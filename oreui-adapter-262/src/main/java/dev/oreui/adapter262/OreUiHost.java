@@ -53,7 +53,8 @@ public final class OreUiHost {
         Fabric26GameObjectRenderer gameObjects = new Fabric26GameObjectRenderer();
         ComponentContext context = new ComponentContext(theme, textSource, measurer,
                 new Fabric26Clipboard(), new Fabric26SoundBridge(), new Fabric26KeybindBridge(),
-                new Fabric26TimeSource(), gameObjects);
+                new Fabric26TimeSource(), gameObjects)
+                .setResourceProvider(new Fabric26ResourceProvider(theme));
         SceneInstance instance = scene.instantiate(context);
         ComponentTree tree = instance.tree();
         OreFabricScreenHost fabricHost = new OreFabricScreenHost(screen, theme, textSource,

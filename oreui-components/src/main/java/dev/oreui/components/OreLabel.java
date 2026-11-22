@@ -21,6 +21,7 @@ public final class OreLabel extends OreWidget {
     private List<String> lines = List.of();
     private int inkTop;
     private int inkHeight;
+    private int textGeneration;
 
     public OreLabel(ComponentContext context, IText text, TypeRole role, LabelOverflow overflow,
                     int maxWidth) {
@@ -49,6 +50,7 @@ public final class OreLabel extends OreWidget {
     }
 
     private void refresh() {
+        textGeneration = context.textSource().generation();
         float width = style().width();
         float maxWidth = Float.isNaN(width) ? SizeToken.TOOLTIP_MAX_WIDTH.value() : width;
         TextMetrics metrics = context.textMeasurer().measure(text, role, maxWidth);
@@ -79,6 +81,16 @@ public final class OreLabel extends OreWidget {
     private TextMeasure measure() {
         return value -> context.textMeasurer()
                 .measure(new LiteralText(value.toString()), role, 0f).width();
+    }
+
+    @Override
+    public void update(float deltaSeconds) {
+        int generation = context.textSource().generation();
+        if (generation != textGeneration) {
+            textGeneration = generation;
+            refresh();
+        }
+        super.update(deltaSeconds);
     }
 
     @Override

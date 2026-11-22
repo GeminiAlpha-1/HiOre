@@ -65,6 +65,7 @@ class Phase7OverlayTest {
         assertFalse(modal.isFocusLocked());
         RecordingContext recording = new RecordingContext();
         modal.setOpen(true);
+        modal.update(0.2f);
         modal.renderBackground(recording);
         assertEquals(300f, recording.firstWidth, 0.1f);
         assertEquals(200f, recording.firstHeight, 0.1f);

@@ -17,9 +17,10 @@ The adapter bundle ships two fonts under assets/oreui/font:
   explicit permission of the project owner (2026-11-19). All rights remain with
   Mojang Studios.
 - HarmonyOS Sans (harmony_sans.ttf): Copyright (C) Huawei Device Co., Ltd.
-  Free for commercial use under the HarmonyOS Sans font license.
+  Free for commercial use by individuals and enterprises; no separate
+  authorization is required (project owner confirmed 2026-11-22).
   Source: https://developer.huawei.com/consumer/cn/design/resource/
-  The full license text must accompany every published artifact (P26-9 gate).
+  This notice and source statement must accompany every published artifact.
 
 Visual references
 -----------------

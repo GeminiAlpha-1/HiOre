@@ -7,6 +7,12 @@ import dev.oreui.theme.ColorRole;
 import dev.oreui.theme.TypeRole;
 
 final class TestRenderContext implements IRenderContext {
+    private int rectCount;
+
+    int rectCount() {
+        return rectCount;
+    }
+
     @Override
     public void begin() {
     }
@@ -17,6 +23,7 @@ final class TestRenderContext implements IRenderContext {
 
     @Override
     public void submitPixelRect(Rect2f rect, int argb) {
+        rectCount++;
     }
 
     @Override

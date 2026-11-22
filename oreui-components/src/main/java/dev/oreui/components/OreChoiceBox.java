@@ -3,9 +3,10 @@ package dev.oreui.components;
 import dev.oreui.components.platform.IRenderContext;
 import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
-import dev.oreui.theme.Space;
 import dev.oreui.theme.ControlState;
+import dev.oreui.theme.SizeToken;
 import dev.oreui.theme.SoundRole;
+import dev.oreui.theme.Space;
 
 public final class OreChoiceBox extends OreInteractive {
     private final ChoiceMode mode;
@@ -14,7 +15,7 @@ public final class OreChoiceBox extends OreInteractive {
     public OreChoiceBox(ComponentContext context, ChoiceMode mode) {
         super(context);
         this.mode = mode;
-        style().width(Space.LG.value()).height(Space.LG.value());
+        style().width(SizeToken.CHOICE_BOX.value()).height(SizeToken.CHOICE_BOX.value());
     }
 
     public boolean isSelected() {
@@ -52,12 +53,14 @@ public final class OreChoiceBox extends OreInteractive {
         float y = bounds().y() + Border.THICK.value();
         ColorRole background = selected ? ColorRole.ACCENT_DEFAULT : ColorRole.CHECKBOX_TRACK;
         ColorRole highlight = selected ? ColorRole.ACCENT_HIGHLIGHT : ColorRole.CHECKBOX_TRACK_HIGHLIGHT;
-        fill(ctx, background, x, y, Space.MD.value(), Space.MD.value());
-        outline(ctx, ColorRole.BORDER_OUTER, x, y, Space.MD.value(), Space.MD.value(), Border.HAIRLINE.value());
-        fill(ctx, highlight, x + Border.HAIRLINE.value(), y + Border.HAIRLINE.value(), (Space.SM.value() + Space.XXS.value()), Border.HAIRLINE.value());
-        fill(ctx, highlight, x + Border.HAIRLINE.value(), y + Border.HAIRLINE.value(), Border.HAIRLINE.value(), (Space.SM.value() + Space.XXS.value()));
-        fill(ctx, highlight, x + (Space.SM.value() + Space.XXS.value()), y + Border.HAIRLINE.value(), Border.HAIRLINE.value(), (Space.SM.value() + Space.XXS.value()));
-        fill(ctx, highlight, x + Border.HAIRLINE.value(), y + (Space.SM.value() + Space.XXS.value()), (Space.SM.value() + Space.XXS.value()), Border.HAIRLINE.value());
+        float size = SizeToken.CHOICE_INNER.value();
+        float span = size - Border.THICK.value();
+        fill(ctx, background, x, y, size, size);
+        outline(ctx, ColorRole.BORDER_OUTER, x, y, size, size, Border.HAIRLINE.value());
+        fill(ctx, highlight, x + Border.HAIRLINE.value(), y + Border.HAIRLINE.value(), span, Border.HAIRLINE.value());
+        fill(ctx, highlight, x + Border.HAIRLINE.value(), y + Border.HAIRLINE.value(), Border.HAIRLINE.value(), span);
+        fill(ctx, highlight, x + span, y + Border.HAIRLINE.value(), Border.HAIRLINE.value(), span);
+        fill(ctx, highlight, x + Border.HAIRLINE.value(), y + span, span, Border.HAIRLINE.value());
         if (selected) {
             fill(ctx, ColorRole.TEXT_ON_ACCENT, x + (Border.THICK.value() + Border.HAIRLINE.value()), y + (Border.THICK.value() + Border.HAIRLINE.value()), (Space.XS.value() + Space.XXS.value()), Space.XS.value() + Space.XXS.value());
         }
@@ -68,11 +71,14 @@ public final class OreChoiceBox extends OreInteractive {
         float y = bounds().y() + Border.THICK.value();
         ColorRole background = selected ? ColorRole.ACCENT_DEFAULT : ColorRole.CHECKBOX_TRACK;
         ColorRole highlight = selected ? ColorRole.ACCENT_HIGHLIGHT : ColorRole.CHECKBOX_TRACK_HIGHLIGHT;
-        diamond(ctx, ColorRole.BORDER_OUTER, x, y, 12);
-        diamond(ctx, highlight, x + Border.HAIRLINE.value(), y + Border.HAIRLINE.value(), 10);
-        diamond(ctx, background, x + Border.THICK.value(), y + Border.THICK.value(), 8);
+        int size = SizeToken.CHOICE_INNER.value();
+        int thin = size - Border.THICK.value();
+        int core = thin - Border.THICK.value();
+        diamond(ctx, ColorRole.BORDER_OUTER, x, y, size);
+        diamond(ctx, highlight, x + Border.HAIRLINE.value(), y + Border.HAIRLINE.value(), thin);
+        diamond(ctx, background, x + Border.THICK.value(), y + Border.THICK.value(), core);
         if (selected) {
-            diamond(ctx, ColorRole.TEXT_ON_ACCENT, x + Space.XS.value(), y + Space.XS.value(), 4);
+            diamond(ctx, ColorRole.TEXT_ON_ACCENT, x + Space.XS.value(), y + Space.XS.value(), Space.XS.value());
         }
     }
 

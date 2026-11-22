@@ -28,6 +28,7 @@ public final class OreUIGalleryClient implements ClientModInitializer {
     private static final boolean SHOWCASE = Boolean.parseBoolean(System.getProperty("orui.showcase", "false"));
     private static final boolean SCENE = Boolean.parseBoolean(System.getProperty("orui.scene", "false"));
     private static final boolean RESIZE_TEST = Boolean.parseBoolean(System.getProperty("orui.resizeTest", "false"));
+    private static final boolean PAGES = Boolean.parseBoolean(System.getProperty("orui.pages", "false"));
 
     private int ticks;
     private int stopAt = -1;
@@ -37,6 +38,8 @@ public final class OreUIGalleryClient implements ClientModInitializer {
     private boolean galleryOpened;
     private boolean showcaseKeyDown;
     private int resizeStep;
+    private int pageShot;
+    private int pagesNextTick = -1;
 
     @Override
     public void onInitializeClient() {
@@ -65,7 +68,7 @@ public final class OreUIGalleryClient implements ClientModInitializer {
                         LOG.info("[oreui] gallery screen opened{}", V2 ? " (v2)" : "");
                     }
                     captureAt = ticks + 100;
-                    stopAt = captureAt + 20;
+                    stopAt = PAGES ? -1 : captureAt + 20;
                 } else {
                     client.gui.setScreen(SCENE ? new OreSceneDemoScreen() : new OreComponentShowcaseScreen());
                     LOG.info("[oreui] {} screen opened at title", SCENE ? "scene demo" : "showcase");
@@ -92,6 +95,24 @@ public final class OreUIGalleryClient implements ClientModInitializer {
             }
             if (client.gui.screen() instanceof OreComponentShowcaseScreen showcase) {
                 showcase.tickFrame();
+            }
+            if (PAGES && client.gui.screen() instanceof OreComponentShowcaseScreen showcase) {
+                if (pagesNextTick < 0) {
+                    pagesNextTick = ticks + 100;
+                    showcase.selectPage(0);
+                } else if (ticks >= pagesNextTick) {
+                    if (pageShot >= showcase.pageCount()) {
+                        LOG.info("[oreui] page screenshots done ({})", pageShot);
+                        client.stop();
+                        return;
+                    }
+                    grab(client, "oreui-p30-p" + (pageShot + 1));
+                    pageShot++;
+                    if (pageShot < showcase.pageCount()) {
+                        showcase.selectPage(pageShot);
+                    }
+                    pagesNextTick = ticks + 40;
+                }
             }
             if (RESIZE_TEST && client.gui.screen() instanceof OreComponentShowcaseScreen) {
                 if (resizeStep == 0 && ticks >= 60) {

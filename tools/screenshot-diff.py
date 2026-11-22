@@ -13,6 +13,11 @@ Real gate:
       --candidate oreui-testmod/run/screenshots \
       --pattern "oreui-p27-*"
 
+Baseline provenance:
+  - The baseline directory must come from an independent, committed build (for example the last
+    green commit). Never copy the candidate into the baseline immediately before the gate; that
+    makes the comparison self-fulfilling and hides regressions.
+
 Noise judgement (reviewable constants):
   - PANEL_REGION excludes the outermost 8 px. Those pixels are the window/screenshot border and
     differ across runs even for identical UI (verified: first pass differed only in the frame band;
