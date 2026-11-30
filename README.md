@@ -6,7 +6,7 @@ Bedrock OreUI-style UI library for **Minecraft Java Edition 26.2** on Fabric. Cl
 
 - 30 controls covering atoms, forms, navigation, overlays, scrolling and game objects.
 - Declarative `SceneBuilder` covering all 30 widgets with token-based styles and inline callbacks; mount with one call (`HiOreHost.mount(screen, scene)`).
-- Generic 3D model preview (`OreModelPreview`) with free orbit, constant-speed auto orbit and a frozen/orthographic mode; model parsing and PIP submission stay in the consuming adapter.
+- Generic 3D model preview (`OreModelPreview`) with free orbit, constant-speed auto orbit and a frozen/orthographic mode; optional chrome hiding for model-only rendering; model parsing and PIP submission stay in the consuming adapter.
 - Page layout templates (`PageLayout`): Top Nav, Sidebar, Single Page and Columns — composition factories over existing widgets, not new controls.
 - Variable icon grids (8/16/32) with integer-multiple upscale, nearest-neighbour downsample and per-run submission.
 - Tabbed page containers with horizontal/vertical strips, icons, closable/addable tabs and scroll overflow.
@@ -55,7 +55,7 @@ repositories {
 }
 
 dependencies {
-    modImplementation "dev.hiore:hiore-adapter-262:26.44.52+26.2"
+    modImplementation "dev.hiore:hiore-adapter-262:26.45.52+26.2"
 }
 ```
 
@@ -63,7 +63,7 @@ Non-Loom builds can use `implementation` for compile-time access and must place 
 
 ### Drop-in mod
 
-For drop-in installation, download `hiore-26.44.52+26.2.jar` from GitHub Releases and place it in `mods/`; it bundles the four pure-Java modules. The showcase mod uses its own commit-based name, `HiOreOfficialExample+<short-commit>-26.2.jar` (for example, `HiOreOfficialExample+86ab2a4-26.2.jar`); it is self-contained (adapter plus modules) and demonstrates all controls.
+For drop-in installation, download `hiore-26.45.52+26.2.jar` from GitHub Releases and place it in `mods/`; it bundles the four pure-Java modules. The showcase mod uses its own commit-based name, `HiOreOfficialExample+<short-commit>-26.2.jar` (for example, `HiOreOfficialExample+517e533-26.2.jar`); it is self-contained (adapter plus modules) and demonstrates all controls.
 
 Declare a scene and mount it onto any screen (one call, centred, input included):
 
@@ -104,11 +104,11 @@ Requires JDK 25. The Gradle 9.8.2 wrapper is included.
 | `hiore-core` | 57 |
 | `hiore-layout` | 38 (includes layout budgets, intrinsic height and min-height shrink guards) |
 | `hiore-theme` | 19 |
-| `hiore-components` | 139 |
+| `hiore-components` | 143 |
 | `hiore-adapter-262` | 27 |
 | root (`ArchUnit`) | 27 |
 | `hiore-official-example` | 1 |
-| **Total** | **308** |
+| **Total** | **312** |
 
 ## License and disclaimer
 

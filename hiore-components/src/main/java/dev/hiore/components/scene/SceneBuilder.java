@@ -436,6 +436,15 @@ public final class SceneBuilder implements OreScene {
         });
     }
 
+    public SceneBuilder modelPreview(IModelPreviewHandle handle, boolean chromeVisible) {
+        return add(ctx -> {
+            OreModelPreview preview = new OreModelPreview(ctx);
+            preview.setModel(handle);
+            preview.setChromeVisible(chromeVisible);
+            return preview;
+        });
+    }
+
     public SceneBuilder panelFrame(String title, SceneBuilder content) {
         SceneModel inner = content.build();
         return add(ctx -> {

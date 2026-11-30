@@ -31,6 +31,7 @@ class OreModelPreviewTest {
         assertTrue(preview.isInteractive());
         assertFalse(preview.isAutoRotate());
         assertFalse(preview.isOrthographic());
+        assertTrue(preview.isChromeVisible());
         assertFalse(preview.isReady());
     }
 
@@ -143,6 +144,63 @@ class OreModelPreviewTest {
     }
 
     @Test
+    void chromeHiddenSkipsBackgroundAndSubmitsFullBounds() {
+        FakeRenderer renderer = new FakeRenderer();
+        OreModelPreview preview = preview(renderer);
+        preview.setChromeVisible(false);
+        preview.setModel(new Handle(true));
+        TestRenderContext ctx = new TestRenderContext();
+
+        preview.renderBackground(ctx);
+
+        assertEquals(0, ctx.rectCount());
+        assertEquals(1, renderer.calls);
+        assertEquals(FRAME_X, renderer.modelX, EPSILON);
+        assertEquals(FRAME_Y, renderer.modelY, EPSILON);
+        assertEquals(FRAME_SIZE, renderer.modelW, EPSILON);
+        assertEquals(FRAME_SIZE, renderer.modelH, EPSILON);
+    }
+
+    @Test
+    void chromeVisibleInsetsModelRectAndKeepsBackground() {
+        FakeRenderer renderer = new FakeRenderer();
+        OreModelPreview preview = preview(renderer);
+        preview.setModel(new Handle(true));
+        TestRenderContext ctx = new TestRenderContext();
+
+        preview.renderBackground(ctx);
+
+        assertTrue(ctx.rectCount() > 0);
+        assertEquals(1, renderer.calls);
+        assertTrue(renderer.modelX > FRAME_X);
+        assertTrue(renderer.modelY > FRAME_Y);
+    }
+
+    @Test
+    void chromeHiddenHidesPlaceholderCrossButKeepsText() {
+        OreModelPreview preview = preview(new FakeRenderer());
+        preview.setChromeVisible(false);
+        preview.setPlaceholderText(TestFixtures.text("missing model"));
+        TestRenderContext ctx = new TestRenderContext();
+
+        preview.renderBackground(ctx);
+        assertEquals(0, ctx.rectCount());
+
+        preview.renderForeground(ctx);
+        assertTrue(ctx.textCount() > 0);
+    }
+
+    @Test
+    void chromeHiddenDoesNotAffectInput() {
+        OreModelPreview preview = preview(new FakeRenderer());
+        preview.setChromeVisible(false);
+
+        assertTrue(preview.pointerDown(FRAME_X + 1f, FRAME_Y + 1f));
+        assertTrue(preview.pointerUp(FRAME_X + 1f, FRAME_Y + 1f));
+        assertTrue(preview.wheel(1));
+    }
+
+    @Test
     void clearModelStopsSubmissionAndReadinessPolling() {
         FakeRenderer renderer = new FakeRenderer();
         OreModelPreview preview = preview(renderer);
@@ -166,6 +224,13 @@ class OreModelPreviewTest {
         OreWidget first = instance.root().children().get(0);
         assertTrue(first instanceof OreModelPreview);
         assertEquals(handle, ((OreModelPreview) first).model());
+
+        SceneInstance chromeOffInstance = SceneBuilder.column()
+                .modelPreview(handle, false)
+                .build()
+                .instantiate(TestFixtures.context());
+        OreModelPreview chromeOff = (OreModelPreview) chromeOffInstance.root().children().get(0);
+        assertFalse(chromeOff.isChromeVisible());
 
         ComponentRegistry registry = new ComponentRegistry()
                 .register(OreModelPreview.KEY, OreModelPreview::new);
@@ -219,6 +284,10 @@ class OreModelPreviewTest {
         private float pitch;
         private float zoom;
         private boolean orthographic;
+        private float modelX;
+        private float modelY;
+        private float modelW;
+        private float modelH;
         private boolean fail;
 
         @Override
@@ -241,6 +310,10 @@ class OreModelPreviewTest {
             this.pitch = pitch;
             this.zoom = zoom;
             this.orthographic = orthographic;
+            this.modelX = rect.x();
+            this.modelY = rect.y();
+            this.modelW = rect.width();
+            this.modelH = rect.height();
             if (fail) {
                 throw new IllegalStateException("model renderer boom");
             }

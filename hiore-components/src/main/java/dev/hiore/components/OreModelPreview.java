@@ -46,6 +46,7 @@ public final class OreModelPreview extends OreWidget {
     private float targetPitch = DEFAULT_PITCH;
     private float zoom = 1f;
     private boolean orthographic;
+    private boolean chromeVisible = true;
     private boolean dragging;
     private boolean ready;
     private float lastX;
@@ -154,6 +155,18 @@ public final class OreModelPreview extends OreWidget {
         this.placeholder = placeholder;
     }
 
+    /**
+     * {@code true} draws the WELL/border chrome used by {@link OreEntityPreview}; {@code false}
+     * hides background and border and submits only the model into the full bounds.
+     */
+    public void setChromeVisible(boolean visible) {
+        this.chromeVisible = visible;
+    }
+
+    public boolean isChromeVisible() {
+        return chromeVisible;
+    }
+
     public boolean isReady() {
         return ready;
     }
@@ -231,15 +244,21 @@ public final class OreModelPreview extends OreWidget {
         float y = bounds().y();
         float w = bounds().width();
         float h = bounds().height();
-        fill(ctx, ColorRole.SURFACE_SUNKEN, x, y, w, h);
-        fill(ctx, ColorRole.WELL_SHADOW, x, y, w, Border.THICK.value());
-        fill(ctx, ColorRole.WELL_RIM, x, y + h - BORDER, w, BORDER);
-        outline(ctx, ColorRole.BORDER_OUTER, x, y, w, h, BORDER);
+        if (chromeVisible) {
+            fill(ctx, ColorRole.SURFACE_SUNKEN, x, y, w, h);
+            fill(ctx, ColorRole.WELL_SHADOW, x, y, w, Border.THICK.value());
+            fill(ctx, ColorRole.WELL_RIM, x, y + h - BORDER, w, BORDER);
+            outline(ctx, ColorRole.BORDER_OUTER, x, y, w, h, BORDER);
+        }
 
         IGameObjectRenderer renderer = context.gameObjectRenderer();
         if (renderer != null && model != null && ready) {
-            modelRect.set(x + BORDER, y + BORDER, w - BORDER * Border.THICK.value(),
-                    h - BORDER * Border.THICK.value());
+            if (chromeVisible) {
+                modelRect.set(x + BORDER, y + BORDER, w - BORDER * Border.THICK.value(),
+                        h - BORDER * Border.THICK.value());
+            } else {
+                modelRect.set(x, y, w, h);
+            }
             try {
                 renderer.submitModel(model, modelRect, yaw, pitch, zoom, orthographic);
                 return;
@@ -249,7 +268,9 @@ public final class OreModelPreview extends OreWidget {
                 // interrupt the rest of the frame.
             }
         }
-        drawPlaceholder(ctx);
+        if (chromeVisible) {
+            drawPlaceholder(ctx);
+        }
     }
 
     @Override
