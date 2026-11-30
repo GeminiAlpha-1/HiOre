@@ -1,6 +1,6 @@
 # HiOre (OreUI for Fabric)
 
-Bedrock OreUI-style UI library for **Minecraft Java Edition 26.2** on Fabric. Client-only.
+Bedrock OreUI-style UI library for **Minecraft Java Edition 26.2** on Fabric. Client-only. Full documentation: [GitHub Wiki](https://github.com/GeminiAlpha-1/HiOre/wiki).
 
 ## Features
 
