@@ -22,7 +22,7 @@ Bedrock OreUI-style UI library for **Minecraft Java Edition 26.2** on Fabric. Cl
 | Item | Version |
 | :--- | :--- |
 | Minecraft Java Edition | 26.2 |
-| Fabric Loader | 0.19.5 |
+| Fabric Loader | 0.19.3 |
 | Fabric API | 0.161.0+26.2 |
 | Fabric Loom | 1.19.4 (`net.fabricmc.fabric-loom`) |
 | Java | 25 (toolchain) |
@@ -41,23 +41,24 @@ No Yarn or Mojang mappings are used: 26.2 ships unobfuscated, so there is no `ma
 | `oreui-testmod` | Development-only showcase host |
 | `oreui-consumer-test` | Compile-time consumer of the public API (CI guard) |
 
-## Quick start
+## Using in another mod
 
-Coordinates (`publishToMavenLocal` publishes these artifacts):
+`oreui-adapter-262` is the only runtime (Fabric mod) artifact; the four pure-Java modules are transitive API dependencies. In a Fabric Loom project use `modImplementation` for the adapter (use `modApi` if your own public API exposes OreUI types):
 
 ```groovy
 repositories {
     mavenLocal()
+    maven { name = 'Fabric'; url = 'https://maven.fabricmc.net/' }
 }
 
 dependencies {
-    implementation "dev.oreui:oreui-core:0.1.0-phase1"
-    implementation "dev.oreui:oreui-layout:0.1.0-phase1"
-    implementation "dev.oreui:oreui-theme:0.1.0-phase1"
-    implementation "dev.oreui:oreui-components:0.1.0-phase1"
-    implementation "dev.oreui:oreui-adapter-262:0.1.0-phase1"
+    modImplementation "dev.oreui:oreui-adapter-262:0.1.0-phase1"
 }
 ```
+
+Non-Loom builds can use `implementation` for compile-time access and must place the adapter jar on the mod classpath at runtime. `./gradlew publishToMavenLocal` publishes all five artifacts.
+
+> **Integration status (pre-release):** the public API and artifacts are usable for development, but `OreUiHost` window-resize/tick rebinding and the fixed update delta are still open (`PLAN.md` R17), and Maven jars do not yet embed LICENSE/NOTICE or POM license metadata (`PLAN.md` R19). Do not treat `0.1.0-phase1` as a stable third-party release until those are closed.
 
 Declare a scene and mount it onto any screen (one call, centred, input included):
 
@@ -74,6 +75,8 @@ protected void init() {
 }
 ```
 
+> Mount once per screen. If `init()` can run again after a window resize, keep the returned `OreUiHost` and call `unmount()` before mounting a new one; the host tick is not auto-rebound yet (`PLAN.md` R17).
+
 `SceneBuilder` exposes all 29 widgets, token-based sizing and inline callbacks; `OreScene` / `OreCanvas` remain the minimal compile-time facade for third parties that cannot reference the adapter. Business drawing beyond the stock widgets goes through `OreCustomRender` on `OreSurface` — never through `IRenderContext`.
 
 `oreui-testmod` renders `OreComponentShowcaseScreen` (13 pages, all 29 controls, component names labelled) and `OreSceneDemoScreen` (one-call declarative mount). Run with `./gradlew :oreui-testmod:runClient`; `Esc` returns to the title screen and `F8` reopens the showcase.
@@ -85,6 +88,7 @@ Requires JDK 25. The Gradle 9.8.2 wrapper is included.
 ```bash
 ./gradlew --no-daemon --console=plain build
 ./gradlew --no-daemon --console=plain check
+./gradlew --no-daemon --console=plain publishToMavenLocal
 ./gradlew --no-daemon --console=plain :oreui-testmod:runClient
 ```
 
@@ -102,6 +106,6 @@ Requires JDK 25. The Gradle 9.8.2 wrapper is included.
 
 ## License and disclaimer
 
-LGPL-3.0-only. See [LICENSE](LICENSE). Vendored taffy code remains under its original MIT license (see `oreui-layout/TAFFY_LICENSE.txt`). Bundled fonts are noted in [NOTICE](NOTICE).
+LGPL-3.0-only. See [LICENSE](LICENSE). Vendored taffy code remains under its original MIT license (see `oreui-layout/TAFFY_LICENSE.txt`). Bundled fonts are noted in [NOTICE](NOTICE). Downstream publishers must include LICENSE and NOTICE in their artifacts; automatic inclusion in this project's Maven jars is not yet implemented (`PLAN.md` R19).
 
 This project is not affiliated with, endorsed by, or sponsored by Mojang Studios or Microsoft. Minecraft is a trademark of Mojang Studios. Release artifacts do not bundle Bedrock Edition assets. Local/self-use builds may reference local game resources for visual comparison; any extracted assets must be excluded from published artifacts and replaced before distribution. Release visuals are original or used under a permissive license.
