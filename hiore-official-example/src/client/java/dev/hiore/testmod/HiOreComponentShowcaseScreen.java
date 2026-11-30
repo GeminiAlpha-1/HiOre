@@ -32,6 +32,7 @@ import dev.hiore.components.KeyConflictPolicy;
 import dev.hiore.components.LabelOverflow;
 import dev.hiore.components.LiteralText;
 import dev.hiore.components.ModalSize;
+import dev.hiore.components.ModelPreviewMode;
 import dev.hiore.components.OreAccordion;
 import dev.hiore.components.OreBadge;
 import dev.hiore.components.OreButton;
@@ -47,6 +48,7 @@ import dev.hiore.components.OreItemSlot;
 import dev.hiore.components.OreKeybind;
 import dev.hiore.components.OreLabel;
 import dev.hiore.components.OreModal;
+import dev.hiore.components.OreModelPreview;
 import dev.hiore.components.OrePanelFrame;
 import dev.hiore.components.OreProgressBar;
 import dev.hiore.components.OreScrollPane;
@@ -117,7 +119,7 @@ public final class HiOreComponentShowcaseScreen extends Screen {
     private static final String[] PAGE_NAMES = {
             "基础原子", "表单控件", "反馈与文本", "导航控件", "滚动与浮层入口",
             "复合容器", "游戏物品", "游戏实体与面板", "模态宿主",
-            "标签页（水平）", "标签页（垂直）", "页面布局模板", "图标点阵"
+            "标签页（水平）", "标签页（垂直）", "页面布局模板", "图标点阵", "3D 模型预览"
     };
     private static final int INITIAL_PAGE = Integer.getInteger("hiore.page", 0);
 
@@ -193,6 +195,7 @@ public final class HiOreComponentShowcaseScreen extends Screen {
         pages.add(buildTabVertical(context));
         pages.add(buildLayoutTemplates(context));
         pages.add(buildIconGrids(context));
+        pages.add(buildModelPreview(context));
         stage.addChild(pages.get(0));
         updatePageLabel();
         if (INITIAL_PAGE > 0) {
@@ -795,6 +798,34 @@ public final class HiOreComponentShowcaseScreen extends Screen {
         page.addChild(new OreLabel(context, new LiteralText("8x8 / 16x16 / 32x32"),
                 TypeRole.CAPTION, LabelOverflow.CLIP, Math.round(CONTENT_W)));
         return page;
+    }
+
+    private Box buildModelPreview(ComponentContext context) {
+        Box page = newPage(context);
+        Box row = card(context, page, "OreModelPreview",
+                "FREE_ORBIT / AUTO_ORBIT / FIXED（orthographic），未接入模型显示占位", 96f);
+        row.addChild(modelPreview(context, ModelPreviewMode.FREE_ORBIT, 30f, "自由拖拽"));
+        row.addChild(modelPreview(context, ModelPreviewMode.AUTO_ORBIT, 0f, "自动环绕"));
+        row.addChild(modelPreview(context, ModelPreviewMode.FIXED, 45f, "固定 / 正交"));
+        OreLabel hint = new OreLabel(context,
+                new LiteralText("模型由使用方 IModelPreviewRenderer 注入；HiOre 只负责控件、布局、输入与 PIP 提交点"),
+                TypeRole.CAPTION, LabelOverflow.CLIP, Math.round(CONTENT_W));
+        hint.style().width(CONTENT_W);
+        page.addChild(hint);
+        return page;
+    }
+
+    private static OreModelPreview modelPreview(ComponentContext context, ModelPreviewMode mode,
+                                                 float yaw, String placeholder) {
+        OreModelPreview preview = new OreModelPreview(context);
+        preview.style().width(96f).height(96f);
+        preview.setMode(mode);
+        preview.setView(yaw, mode == ModelPreviewMode.AUTO_ORBIT ? 25f : 15f);
+        preview.setPlaceholderText(new LiteralText(placeholder));
+        if (mode == ModelPreviewMode.FIXED) {
+            preview.setOrthographic(true);
+        }
+        return preview;
     }
 
     private static int[] borderRows(int grid) {

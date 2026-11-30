@@ -30,6 +30,7 @@ import dev.hiore.components.OreItemSlot;
 import dev.hiore.components.OreKeybind;
 import dev.hiore.components.OreLabel;
 import dev.hiore.components.OreModal;
+import dev.hiore.components.OreModelPreview;
 import dev.hiore.components.OrePanelFrame;
 import dev.hiore.components.OreProgressBar;
 import dev.hiore.components.OreScrollPane;
@@ -55,6 +56,7 @@ import dev.hiore.components.SurfaceVariant;
 import dev.hiore.components.ToastSeverity;
 import dev.hiore.components.TooltipPlacement;
 import dev.hiore.components.platform.IGameObjectRenderer.IItemHandle;
+import dev.hiore.components.platform.IModelPreviewHandle;
 import dev.hiore.components.platform.IText;
 import dev.hiore.layout.LayoutStyle;
 
@@ -69,7 +71,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Token-based declarative builder covering all 29 widgets. Inline callbacks are declared next to the
+ * Token-based declarative builder covering all 30 widgets. Inline callbacks are declared next to the
  * widget, so a working screen fits in a handful of lines (P26-2 / ADR-26).
  */
 public final class SceneBuilder implements OreScene {
@@ -420,6 +422,18 @@ public final class SceneBuilder implements OreScene {
 
     public SceneBuilder entityPreview() {
         return add(ctx -> new OreEntityPreview(ctx));
+    }
+
+    public SceneBuilder modelPreview() {
+        return add(ctx -> new OreModelPreview(ctx));
+    }
+
+    public SceneBuilder modelPreview(IModelPreviewHandle handle) {
+        return add(ctx -> {
+            OreModelPreview preview = new OreModelPreview(ctx);
+            preview.setModel(handle);
+            return preview;
+        });
     }
 
     public SceneBuilder panelFrame(String title, SceneBuilder content) {

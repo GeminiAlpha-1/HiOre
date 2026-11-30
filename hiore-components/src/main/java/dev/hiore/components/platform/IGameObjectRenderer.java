@@ -9,6 +9,15 @@ public interface IGameObjectRenderer {
 
     void submitEntity(IEntityHandle handle, Rect2f rect, float yaw, float pitch);
 
+    /**
+     * Submits a model preview. The default is a no-op so an adapter that does not support model
+     * previews keeps compiling; {@link dev.hiore.components.OreModelPreview} then shows its
+     * placeholder instead of failing.
+     */
+    default void submitModel(IModelPreviewHandle handle, Rect2f rect, float yaw, float pitch,
+                             float zoom, boolean orthographic) {
+    }
+
     interface IItemHandle {
         boolean isEmpty();
 

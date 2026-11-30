@@ -4,8 +4,9 @@ Bedrock OreUI-style UI library for **Minecraft Java Edition 26.2** on Fabric. Cl
 
 ## Features
 
-- 29 controls covering atoms, forms, navigation, overlays, scrolling and game objects.
-- Declarative `SceneBuilder` covering all 29 widgets with token-based styles and inline callbacks; mount with one call (`HiOreHost.mount(screen, scene)`).
+- 30 controls covering atoms, forms, navigation, overlays, scrolling and game objects.
+- Declarative `SceneBuilder` covering all 30 widgets with token-based styles and inline callbacks; mount with one call (`HiOreHost.mount(screen, scene)`).
+- Generic 3D model preview (`OreModelPreview`) with free orbit, constant-speed auto orbit and a frozen/orthographic mode; model parsing and PIP submission stay in the consuming adapter.
 - Page layout templates (`PageLayout`): Top Nav, Sidebar, Single Page and Columns — composition factories over existing widgets, not new controls.
 - Variable icon grids (8/16/32) with integer-multiple upscale, nearest-neighbour downsample and per-run submission.
 - Tabbed page containers with horizontal/vertical strips, icons, closable/addable tabs and scroll overflow.
@@ -54,7 +55,7 @@ repositories {
 }
 
 dependencies {
-    modImplementation "dev.hiore:hiore-adapter-262:26.43.52+26.2"
+    modImplementation "dev.hiore:hiore-adapter-262:26.44.52+26.2"
 }
 ```
 
@@ -62,7 +63,7 @@ Non-Loom builds can use `implementation` for compile-time access and must place 
 
 ### Drop-in mod
 
-For drop-in installation, download `hiore-26.43.52+26.2.jar` from GitHub Releases and place it in `mods/`; it bundles the four pure-Java modules. The showcase mod uses its own commit-based name, `HiOreOfficialExample+<short-commit>-26.2.jar` (for example, `HiOreOfficialExample+86ab2a4-26.2.jar`); it is self-contained (adapter plus modules) and demonstrates all controls.
+For drop-in installation, download `hiore-26.44.52+26.2.jar` from GitHub Releases and place it in `mods/`; it bundles the four pure-Java modules. The showcase mod uses its own commit-based name, `HiOreOfficialExample+<short-commit>-26.2.jar` (for example, `HiOreOfficialExample+86ab2a4-26.2.jar`); it is self-contained (adapter plus modules) and demonstrates all controls.
 
 Declare a scene and mount it onto any screen (one call, centred, input included):
 
@@ -81,9 +82,9 @@ protected void init() {
 
 > Mount once per screen: repeated calls on the same screen reuse the existing host. Both the tick and the remove hook rebind automatically after a window resize. Call `unmount()` explicitly only when you need early or deterministic teardown.
 
-`SceneBuilder` exposes all 29 widgets, token-based sizing and inline callbacks; `OreScene` / `OreCanvas` remain the minimal compile-time facade for third parties that cannot reference the adapter. Business drawing beyond the stock widgets goes through `OreCustomRender` on `OreSurface` — never through `IRenderContext`.
+`SceneBuilder` exposes all 30 widgets, token-based sizing and inline callbacks; `OreScene` / `OreCanvas` remain the minimal compile-time facade for third parties that cannot reference the adapter. Business drawing beyond the stock widgets goes through `OreCustomRender` on `OreSurface` — never through `IRenderContext`.
 
-`hiore-official-example` renders `HiOreComponentShowcaseScreen` (13 pages, all 29 controls, component names labelled) and `HiOreSceneDemoScreen` (one-call declarative mount). Run with `./gradlew :hiore-official-example:runClient`; `Esc` returns to the title screen and `F8` reopens the showcase.
+`hiore-official-example` renders `HiOreComponentShowcaseScreen` (14 pages, all 30 controls, component names labelled) and `HiOreSceneDemoScreen` (one-call declarative mount). Run with `./gradlew :hiore-official-example:runClient`; `Esc` returns to the title screen and `F8` reopens the showcase.
 
 ## Build
 
@@ -103,11 +104,11 @@ Requires JDK 25. The Gradle 9.8.2 wrapper is included.
 | `hiore-core` | 57 |
 | `hiore-layout` | 38 (includes layout budgets, intrinsic height and min-height shrink guards) |
 | `hiore-theme` | 19 |
-| `hiore-components` | 129 |
-| `hiore-adapter-262` | 23 |
+| `hiore-components` | 139 |
+| `hiore-adapter-262` | 27 |
 | root (`ArchUnit`) | 27 |
 | `hiore-official-example` | 1 |
-| **Total** | **294** |
+| **Total** | **308** |
 
 ## License and disclaimer
 

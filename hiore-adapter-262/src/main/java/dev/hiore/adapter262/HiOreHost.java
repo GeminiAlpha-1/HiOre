@@ -43,6 +43,7 @@ public final class HiOreHost {
     private final Screen screen;
     private final SceneInstance scene;
     private final OreFabricScreenHost fabricHost;
+    private final Fabric26GameObjectRenderer gameObjects;
     private final float sceneWidth;
     private final float sceneHeight;
     private final SceneTickDriver driver;
@@ -50,20 +51,36 @@ public final class HiOreHost {
     private final ScreenHookBinding hooks = new ScreenHookBinding();
 
     private HiOreHost(Screen screen, SceneInstance scene, OreFabricScreenHost fabricHost,
-                      float sceneWidth, float sceneHeight, ITimeSource timeSource) {
+                      Fabric26GameObjectRenderer gameObjects, float sceneWidth, float sceneHeight,
+                      ITimeSource timeSource) {
         this.screen = screen;
         this.scene = scene;
         this.fabricHost = fabricHost;
+        this.gameObjects = gameObjects;
         this.sceneWidth = sceneWidth;
         this.sceneHeight = sceneHeight;
         this.driver = new SceneTickDriver(timeSource, scene::layout, scene::update);
     }
 
     public static HiOreHost mount(Screen screen, SceneModel scene) {
-        return mount(screen, scene, scene.theme());
+        return mount(screen, scene, scene.theme(), null);
     }
 
     public static HiOreHost mount(Screen screen, SceneModel scene, OreTheme theme) {
+        return mount(screen, scene, theme, null);
+    }
+
+    /**
+     * Mounts a scene and installs the consumer's model renderer. The renderer is the only bridge
+     * for {@link dev.hiore.components.OreModelPreview}: HiOre never parses model formats itself.
+     */
+    public static HiOreHost mount(Screen screen, SceneModel scene,
+                                  IModelPreviewRenderer modelPreviewRenderer) {
+        return mount(screen, scene, scene.theme(), modelPreviewRenderer);
+    }
+
+    public static HiOreHost mount(Screen screen, SceneModel scene, OreTheme theme,
+                                  IModelPreviewRenderer modelPreviewRenderer) {
         if (screen == null) {
             throw new NullPointerException("screen");
         }
@@ -72,6 +89,9 @@ public final class HiOreHost {
         }
         HiOreHost existing = MOUNTED.find(screen);
         if (existing != null) {
+            if (modelPreviewRenderer != null) {
+                existing.gameObjects.setModelPreviewRenderer(modelPreviewRenderer);
+            }
             existing.bindScreenHooks();
             LOG.warn("[hiore] scene already mounted on {}, reusing existing host",
                     screen.getClass().getSimpleName());
@@ -80,6 +100,7 @@ public final class HiOreHost {
         Fabric26TextSource textSource = new Fabric26TextSource();
         Fabric26TextMeasurer measurer = new Fabric26TextMeasurer(textSource, theme);
         Fabric26GameObjectRenderer gameObjects = new Fabric26GameObjectRenderer();
+        gameObjects.setModelPreviewRenderer(modelPreviewRenderer);
         Fabric26TimeSource timeSource = new Fabric26TimeSource();
         ComponentContext context = new ComponentContext(theme, textSource, measurer,
                 new Fabric26Clipboard(), new Fabric26SoundBridge(), new Fabric26KeybindBridge(),
@@ -94,7 +115,7 @@ public final class HiOreHost {
                         tree.renderForeground(ctx);
                     }
                 }, event -> tree.dispatch(event), gameObjects);
-        HiOreHost host = new HiOreHost(screen, instance, fabricHost,
+        HiOreHost host = new HiOreHost(screen, instance, fabricHost, gameObjects,
                 scene.width(), scene.height(), timeSource);
         MOUNTED.addIfAbsent(screen, host);
         host.lifecycle.mount();

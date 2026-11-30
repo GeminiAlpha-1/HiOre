@@ -1,6 +1,7 @@
 package dev.hiore.adapter262;
 
 import dev.hiore.components.platform.IGameObjectRenderer;
+import dev.hiore.components.platform.IModelPreviewHandle;
 import dev.hiore.core.geom.Rect2f;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -18,6 +19,7 @@ import org.slf4j.LoggerFactory;
 
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class Fabric26GameObjectRenderer implements IGameObjectRenderer {
     private static final Logger LOG = LoggerFactory.getLogger("hiore-adapter");
@@ -31,19 +33,27 @@ public final class Fabric26GameObjectRenderer implements IGameObjectRenderer {
     private static final float GUI_ENTITY_SCALE = 30f;
     private static final float PI = (float) Math.PI;
     private static final float DEG_TO_RAD = (float) Math.PI / 180f;
-
+    private static final AtomicBoolean MODEL_FAILURE_LOGGED = new AtomicBoolean();
 
     private final Vector3f origin = new Vector3f();
     private final Quaternionf rotation = new Quaternionf();
     private final Quaternionf pitchRotation = new Quaternionf();
     private GuiGraphicsExtractor extractor;
+    private IModelPreviewRenderer modelPreviewRenderer;
+    private float partialTick;
 
-    void bind(GuiGraphicsExtractor extractor) {
+    void setModelPreviewRenderer(IModelPreviewRenderer renderer) {
+        this.modelPreviewRenderer = renderer;
+    }
+
+    void bind(GuiGraphicsExtractor extractor, float partialTick) {
         this.extractor = extractor;
+        this.partialTick = partialTick;
     }
 
     void unbind() {
         this.extractor = null;
+        this.partialTick = 0f;
     }
 
     @Override
@@ -118,6 +128,31 @@ public final class Fabric26GameObjectRenderer implements IGameObjectRenderer {
         int bottom = top + Math.round(rect.height() * oreScale);
         target.entity(state, GUI_ENTITY_SCALE, origin, rotation, pitchRotation,
                 left, top, right, bottom);
+    }
+
+    @Override
+    public void submitModel(IModelPreviewHandle handle, Rect2f rect, float yaw, float pitch,
+                            float zoom, boolean orthographic) {
+        if (modelPreviewRenderer == null || extractor == null || handle == null) {
+            return;
+        }
+        if (rect.width() < 1f || rect.height() < 1f) {
+            return;
+        }
+        dispatch(modelPreviewRenderer, extractor, handle, rect, yaw, pitch, zoom, orthographic,
+                partialTick);
+    }
+
+    static void dispatch(IModelPreviewRenderer renderer, GuiGraphicsExtractor extractor,
+                         IModelPreviewHandle handle, Rect2f rect, float yaw, float pitch, float zoom,
+                         boolean orthographic, float partialTick) {
+        try {
+            renderer.submit(handle, extractor, rect, yaw, pitch, zoom, orthographic, partialTick);
+        } catch (Throwable throwable) {
+            if (MODEL_FAILURE_LOGGED.compareAndSet(false, true)) {
+                LOG.error("[hiore] model preview renderer failed", throwable);
+            }
+        }
     }
 
     private static void warnUnsupported(Set<Class<?>> warned, Object handle, String kind) {

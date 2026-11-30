@@ -17,15 +17,11 @@ import org.joml.Matrix3x2f;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import java.lang.reflect.Field;
 import java.util.concurrent.atomic.AtomicBoolean;
-
 
 public final class Fabric26RenderContext implements IRenderContext {
     private static final Logger LOG = LoggerFactory.getLogger("hiore-adapter");
-    private static final Field GUI_STATE = guiStateField();
     private static final AtomicBoolean SDF_LOGGED = new AtomicBoolean();
-
 
     private final GuiGraphicsExtractor extractor;
     private final OreTheme theme;
@@ -34,6 +30,7 @@ public final class Fabric26RenderContext implements IRenderContext {
     private final RenderStack stack = new RenderStack();
     private final Fabric26GameObjectRenderer gameObjectRenderer;
     private boolean begun;
+    private float partialTick;
 
     public Fabric26RenderContext(GuiGraphicsExtractor extractor, OreTheme theme, ITextSource textSource,
                                  Fabric26GameObjectRenderer gameObjectRenderer) {
@@ -46,6 +43,10 @@ public final class Fabric26RenderContext implements IRenderContext {
         }
     }
 
+    void setPartialTick(float partialTick) {
+        this.partialTick = partialTick;
+    }
+
     @Override
     public void begin() {
         if (begun) {
@@ -54,7 +55,7 @@ public final class Fabric26RenderContext implements IRenderContext {
         begun = true;
         stack.begin();
         if (gameObjectRenderer != null) {
-            gameObjectRenderer.bind(extractor);
+            gameObjectRenderer.bind(extractor, partialTick);
         }
         extractor.pose().pushMatrix();
         float oreScale = OreGuiScale.renderScale();
@@ -95,19 +96,15 @@ public final class Fabric26RenderContext implements IRenderContext {
     @Override
     public void submitSdfRect(Rect2f rect, int argb, float radius, float border) {
         requireBegun();
-        if (GUI_STATE == null) {
+        GuiRenderState state = OreGuiRenderState.state(extractor);
+        if (state == null) {
             throw new IllegalStateException("GuiRenderState access unavailable");
         }
-        try {
-            GuiRenderState state = (GuiRenderState) GUI_STATE.get(extractor);
-            state.addGuiElement(new SdfRectState(Fabric26Pipelines.SDF, new Matrix3x2f(extractor.pose()),
-                    rect.x(), rect.y(), rect.right(), rect.bottom(), applyOpacity(argb),
-                    Math.round(radius), Math.round(border), currentScissor()));
-            if (SDF_LOGGED.compareAndSet(false, true)) {
-                LOG.info("[hiore] sdf submit accepted");
-            }
-        } catch (IllegalAccessException exception) {
-            throw new IllegalStateException("cannot access GuiRenderState", exception);
+        state.addGuiElement(new SdfRectState(Fabric26Pipelines.SDF, new Matrix3x2f(extractor.pose()),
+                rect.x(), rect.y(), rect.right(), rect.bottom(), applyOpacity(argb),
+                Math.round(radius), Math.round(border), currentScissor()));
+        if (SDF_LOGGED.compareAndSet(false, true)) {
+            LOG.info("[hiore] sdf submit accepted");
         }
     }
 
@@ -252,14 +249,4 @@ public final class Fabric26RenderContext implements IRenderContext {
         return ColorMath.withAlpha(argb, alpha);
     }
 
-    private static Field guiStateField() {
-        try {
-            Field field = GuiGraphicsExtractor.class.getDeclaredField("guiRenderState");
-            field.setAccessible(true);
-            return field;
-        } catch (ReflectiveOperationException exception) {
-            LOG.error("[hiore] cannot access GuiRenderState", exception);
-            return null;
-        }
-    }
 }

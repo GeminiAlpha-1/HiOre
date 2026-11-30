@@ -46,7 +46,8 @@ public enum SizeToken {
     SCROLL_HEIGHT(100),
     VERTICAL_STRIP_HEIGHT(110),
     TABVIEW_DEFAULT_WIDTH(360),
-    ENTITY_PREVIEW(40);
+    ENTITY_PREVIEW(40),
+    MODEL_PREVIEW(160);
 
     private final int value;
 

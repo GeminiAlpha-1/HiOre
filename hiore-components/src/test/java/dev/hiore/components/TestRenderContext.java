@@ -8,9 +8,14 @@ import dev.hiore.theme.TypeRole;
 
 final class TestRenderContext implements IRenderContext {
     private int rectCount;
+    private int textCount;
 
     int rectCount() {
         return rectCount;
+    }
+
+    int textCount() {
+        return textCount;
     }
 
     @Override
@@ -32,6 +37,7 @@ final class TestRenderContext implements IRenderContext {
 
     @Override
     public void submitText(IText text, float x, float y, TypeRole role, ColorRole color) {
+        textCount++;
     }
 
     @Override

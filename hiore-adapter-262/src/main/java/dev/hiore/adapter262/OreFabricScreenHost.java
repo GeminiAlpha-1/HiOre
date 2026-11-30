@@ -104,6 +104,7 @@ public final class OreFabricScreenHost implements IScreenHost {
         }
         Fabric26RenderContext context = new Fabric26RenderContext(extractor, theme, textSource,
                 gameObjectRenderer);
+        context.setPartialTick(tickDelta);
         try {
             context.begin();
             callback.render(context, layer, tickDelta);
