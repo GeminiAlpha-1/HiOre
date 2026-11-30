@@ -223,6 +223,14 @@ public abstract class OreWidget {
         return false;
     }
 
+    /**
+     * Called by {@link OverlayManager} when a pointer-down lands outside this overlay. Popups use it
+     * to dismiss on a blank click without a full-screen transparent container (P7-4).
+     */
+    boolean pointerDownOutside(float x, float y) {
+        return false;
+    }
+
     public boolean keyPressed(int key, int modifiers) {
         return false;
     }

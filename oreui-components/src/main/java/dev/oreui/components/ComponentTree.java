@@ -124,7 +124,6 @@ public final class ComponentTree {
                 root.quarantine("renderBackground", throwable);
             }
         }
-        overlayManager.renderBackground(ctx);
     }
 
     public void renderForeground(IRenderContext ctx) {
@@ -135,7 +134,7 @@ public final class ComponentTree {
                 root.quarantine("renderForeground", throwable);
             }
         }
-        overlayManager.renderForeground(ctx);
+        overlayManager.render(ctx);
     }
 
     public boolean dispatch(IInputEvent event) {

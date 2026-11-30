@@ -113,22 +113,18 @@ public final class OverlayManager {
         return null;
     }
 
-    public void renderBackground(IRenderContext ctx) {
+    /**
+     * Renders all overlays as a single late stratum, background and foreground per entry, so an
+     * overlay is never split by the host's own foreground text (P7-3/P7-4). Entries are visited in
+     * layer order; one broken overlay is isolated.
+     */
+    public void render(IRenderContext ctx) {
         for (Entry entry : entries) {
             try {
                 entry.widget().renderBackground(ctx);
-            } catch (Throwable throwable) {
-                quarantine(entry, "overlayBackground", throwable);
-            }
-        }
-    }
-
-    public void renderForeground(IRenderContext ctx) {
-        for (Entry entry : entries) {
-            try {
                 entry.widget().renderForeground(ctx);
             } catch (Throwable throwable) {
-                quarantine(entry, "overlayForeground", throwable);
+                quarantine(entry, "overlayRender", throwable);
             }
         }
     }
@@ -143,6 +139,15 @@ public final class OverlayManager {
                 continue;
             }
             if (!overlay.contains(event.x(), event.y())) {
+                if (event.kind() == IInputEvent.Kind.POINTER_DOWN) {
+                    try {
+                        if (overlay.pointerDownOutside(event.x(), event.y())) {
+                            return true;
+                        }
+                    } catch (Throwable throwable) {
+                        quarantine(entries.get(i), "overlayDismiss", throwable);
+                    }
+                }
                 continue;
             }
             try {

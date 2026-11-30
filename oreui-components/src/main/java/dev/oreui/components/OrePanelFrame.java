@@ -53,7 +53,7 @@ public final class OrePanelFrame extends OreWidget {
 
     public void open() {
         if (overlayManager() != null) {
-            overlayManager().push(this);
+            overlayManager().push(this, OverlayManager.Layer.POPUP);
         }
     }
 

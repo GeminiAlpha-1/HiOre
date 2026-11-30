@@ -94,7 +94,7 @@ public final class OreDropdown extends OreInteractive {
         }
         positionPopup();
         popup.syncFrames();
-        manager.push(popup);
+        manager.push(popup, OverlayManager.Layer.POPUP);
     }
 
     private void positionPopup() {
@@ -160,6 +160,12 @@ public final class OreDropdown extends OreInteractive {
         public boolean pointerDown(float x, float y) {
             int index = (int) ((y - bounds().y() - Border.HAIRLINE.value()) / SizeToken.SLOT_STANDARD.value());
             owner.select(Math.max(0, Math.min(items.size() - 1, index)));
+            owner.setOpen(false);
+            return true;
+        }
+
+        @Override
+        boolean pointerDownOutside(float x, float y) {
             owner.setOpen(false);
             return true;
         }

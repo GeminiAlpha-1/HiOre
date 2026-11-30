@@ -1,8 +1,11 @@
 package dev.oreui.components;
 
 import dev.oreui.components.platform.IRenderContext;
+import dev.oreui.core.anim.Easing;
+import dev.oreui.core.anim.Easings;
 import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
+import dev.oreui.theme.Motion;
 import dev.oreui.theme.Space;
 import dev.oreui.theme.ControlState;
 
@@ -12,6 +15,11 @@ public abstract class OreInteractive extends OreWidget {
     private boolean pressed;
     private boolean focused;
     private boolean focusRingVisible;
+    private ControlState transitionFrom = ControlState.DEFAULT;
+    private ControlState lastState = ControlState.DEFAULT;
+    private float transitionElapsed;
+    private float transitionDuration;
+    private Easing transitionEasing = Easings.ORE_STANDARD;
 
     protected OreInteractive(ComponentContext context) {
         super(context);
@@ -31,6 +39,49 @@ public abstract class OreInteractive extends OreWidget {
             return ControlState.FOCUSED;
         }
         return ControlState.DEFAULT;
+    }
+
+    @Override
+    public void update(float deltaSeconds) {
+        ControlState now = state();
+        if (now != lastState) {
+            transitionFrom = lastState;
+            lastState = now;
+            transitionElapsed = 0f;
+            if (now == ControlState.PRESSED || now == ControlState.FOCUSED
+                    || transitionFrom == ControlState.FOCUSED) {
+                transitionDuration = 0f;
+                transitionEasing = Easings.ORE_STANDARD;
+            } else if (transitionFrom == ControlState.PRESSED && now == ControlState.HOVER) {
+                transitionDuration = Motion.FAST.millis() / 1000f;
+                transitionEasing = Easings.ORE_EXIT;
+            } else if (now == ControlState.DISABLED) {
+                transitionDuration = Motion.FAST.millis() / 1000f;
+                transitionEasing = Easings.ORE_EXIT;
+            } else {
+                transitionDuration = Motion.BASE.millis() / 1000f;
+                transitionEasing = Easings.ORE_STANDARD;
+            }
+        }
+        if (transitionDuration > 0f) {
+            transitionElapsed = Math.min(transitionDuration, transitionElapsed + deltaSeconds);
+        }
+        super.update(deltaSeconds);
+    }
+
+    /**
+     * Eased progress from the previous state to the current state. 1 for instant transitions
+     * (PRESSED/FOCUSED) and after the timed migration settles.
+     */
+    protected float transition() {
+        if (transitionDuration <= 0f) {
+            return 1f;
+        }
+        return transitionEasing.apply(Math.min(1f, transitionElapsed / transitionDuration));
+    }
+
+    protected ControlState transitionFrom() {
+        return transitionFrom;
     }
 
     public boolean isEnabled() {

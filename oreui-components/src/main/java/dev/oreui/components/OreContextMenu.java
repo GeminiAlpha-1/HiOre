@@ -19,6 +19,8 @@ public final class OreContextMenu extends OreWidget {
     private final List<ContextMenuEntry> entries;
     private MenuPopup popup;
     private boolean open;
+    private int selected;
+    private int hovered = -1;
 
     public OreContextMenu(ComponentContext context, List<ContextMenuEntry> entries) {
         super(context);
@@ -27,6 +29,10 @@ public final class OreContextMenu extends OreWidget {
 
     public boolean isOpen() {
         return open;
+    }
+
+    public int selectedIndex() {
+        return selected;
     }
 
     public void open(float x, float y) {
@@ -39,7 +45,7 @@ public final class OreContextMenu extends OreWidget {
         }
         popup.layoutNode().frame().set(x, y, measureWidth(), entries.size() * ITEM_HEIGHT);
         popup.syncFrames();
-        manager.push(popup);
+        manager.push(popup, OverlayManager.Layer.POPUP);
         open = true;
     }
 
@@ -51,13 +57,14 @@ public final class OreContextMenu extends OreWidget {
             }
         }
         open = false;
+        hovered = -1;
     }
 
     @Override
     public void setOverlayManager(OverlayManager overlayManager) {
         super.setOverlayManager(overlayManager);
         if (open && overlayManager != null && popup != null) {
-            overlayManager.push(popup);
+            overlayManager.push(popup, OverlayManager.Layer.POPUP);
         }
     }
 
@@ -98,9 +105,23 @@ public final class OreContextMenu extends OreWidget {
                 owner.close();
                 return true;
             }
+            owner.selected = index;
             ContextMenuEntry entry = entries.get(index);
             owner.close();
             entry.action().run();
+            return true;
+        }
+
+        @Override
+        public boolean pointerMove(float x, float y) {
+            int index = (int) ((y - bounds().y()) / ITEM_HEIGHT);
+            owner.hovered = index >= 0 && index < entries.size() ? index : -1;
+            return true;
+        }
+
+        @Override
+        boolean pointerDownOutside(float x, float y) {
+            owner.close();
             return true;
         }
 
@@ -114,12 +135,22 @@ public final class OreContextMenu extends OreWidget {
             fill(ctx, ColorRole.BEVEL_DARK, bounds().x() + Border.HAIRLINE.value(), bounds().y() + bounds().height() - Border.THICK.value(),
                     bounds().width() - Border.THICK.value(), Border.HAIRLINE.value());
             for (int i = 0; i < entries.size(); i++) {
+                boolean highlighted = i == owner.selected || i == owner.hovered;
+                float itemY = bounds().y() + i * ITEM_HEIGHT + Border.HAIRLINE.value();
                 if (entries.get(i).danger()) {
                     fill(ctx, ColorRole.DANGER_DEFAULT, bounds().x() + Border.HAIRLINE.value(),
-                            bounds().y() + i * ITEM_HEIGHT + Border.HAIRLINE.value(), width - Border.THICK.value(), ITEM_HEIGHT - Border.THICK.value());
+                            itemY, width - Border.THICK.value(), ITEM_HEIGHT - Border.THICK.value());
+                } else if (highlighted) {
+                    fill(ctx, ColorRole.SURFACE_RAISED_HOVER, bounds().x() + Border.HAIRLINE.value(),
+                            itemY, width - Border.THICK.value(), ITEM_HEIGHT - Border.THICK.value());
                 } else if (i % 2 == 1) {
                     fill(ctx, ColorRole.SURFACE_BASE, bounds().x() + Border.HAIRLINE.value(),
-                            bounds().y() + i * ITEM_HEIGHT + Border.HAIRLINE.value(), width - Border.THICK.value(), ITEM_HEIGHT - Border.THICK.value());
+                            itemY, width - Border.THICK.value(), ITEM_HEIGHT - Border.THICK.value());
+                }
+                if (highlighted) {
+                    fill(ctx, entries.get(i).danger() ? ColorRole.TEXT_ON_ACCENT : ColorRole.ACCENT_DEFAULT,
+                            bounds().x() + Border.HAIRLINE.value(), itemY,
+                            Border.THICK.value(), ITEM_HEIGHT - Border.THICK.value());
                 }
             }
         }
@@ -132,6 +163,14 @@ public final class OreContextMenu extends OreWidget {
                 text(ctx, entry.label(), bounds().x() + (Space.SM.value() + Space.XXS.value()),
                         textCenterY(bounds().y() + i * ITEM_HEIGHT, ITEM_HEIGHT, metrics),
                         TypeRole.LABEL, entry.danger() ? ColorRole.TEXT_ON_ACCENT : ColorRole.TEXT_PRIMARY);
+                if (i == owner.selected) {
+                    float iconSize = SizeToken.ICON_MD.value();
+                    icon(ctx, OreIcons.CHECK,
+                            bounds().right() - Space.MD.value() - Border.HAIRLINE.value(),
+                            Math.round(bounds().y() + i * ITEM_HEIGHT + (ITEM_HEIGHT - iconSize) * 0.5f),
+                            (int) iconSize,
+                            entry.danger() ? ColorRole.TEXT_ON_ACCENT : ColorRole.TEXT_PRIMARY);
+                }
             }
         }
     }

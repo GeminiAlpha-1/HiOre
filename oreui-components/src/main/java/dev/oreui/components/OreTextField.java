@@ -84,6 +84,7 @@ public final class OreTextField extends OreInteractive {
     @Override
     public void update(float deltaSeconds) {
         blinkElapsed += deltaSeconds;
+        super.update(deltaSeconds);
     }
 
     @Override

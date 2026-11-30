@@ -3,6 +3,7 @@ package dev.oreui.components;
 import dev.oreui.components.platform.IRenderContext;
 import dev.oreui.components.platform.IText;
 import dev.oreui.components.platform.TextMetrics;
+import dev.oreui.core.color.ColorMath;
 import dev.oreui.core.text.TextGeometry;
 import dev.oreui.core.text.TextMeasure;
 import dev.oreui.theme.ButtonVariant;
@@ -35,6 +36,43 @@ public final class OreButton extends OreInteractive {
 
     public void setText(IText text) {
         this.text = text;
+    }
+
+    @Override
+    protected int color(ColorRole role) {
+        float progress = transition();
+        if (progress >= 1f) {
+            return super.color(role);
+        }
+        StateStyle current = context.theme().state(variant, state());
+        StateStyle previous = context.theme().state(variant, transitionFrom());
+        ColorRole from = previousRole(role, current, previous);
+        if (from == null) {
+            return super.color(role);
+        }
+        return ColorMath.lerp(super.color(from), super.color(role), progress);
+    }
+
+    private static ColorRole previousRole(ColorRole role, StateStyle current, StateStyle previous) {
+        if (role == current.background()) {
+            return previous.background();
+        }
+        if (role == current.bevelLight()) {
+            return previous.bevelLight();
+        }
+        if (role == current.bevelDark()) {
+            return previous.bevelDark();
+        }
+        if (role == current.lip()) {
+            return previous.lip();
+        }
+        if (role == current.text()) {
+            return previous.text();
+        }
+        if (role == current.focusRing()) {
+            return previous.focusRing();
+        }
+        return null;
     }
 
     @Override
