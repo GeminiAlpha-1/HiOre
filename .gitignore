@@ -29,3 +29,6 @@ ARCHITECTURE_INDEX.md
 # OS noise
 .DS_Store
 Thumbs.db
+# IDE compiler output and security audit artifacts (never published)
+bin/
+.security/

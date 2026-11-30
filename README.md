@@ -93,9 +93,9 @@ Requires JDK 25. The Gradle 9.8.2 wrapper is included.
 | Suite | Tests |
 | :--- | :--- |
 | `oreui-core` | 57 |
-| `oreui-layout` | 37 (includes layout budgets and intrinsic height measurement) |
+| `oreui-layout` | 38 (includes layout budgets, intrinsic height and min-height shrink guards) |
 | `oreui-theme` | 19 |
-| `oreui-components` | 105 |
+| `oreui-components` | 123 |
 | `oreui-adapter-262` | 15 |
 | root (`ArchUnit`) | 27 |
 | `oreui-testmod` | 1 |
