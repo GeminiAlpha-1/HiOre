@@ -164,9 +164,10 @@ public final class Fabric26RenderContext implements IRenderContext {
         stack.pushClip();
         int depth = stack.clipDepth();
         if (depth == 1) {
-            int width = Minecraft.getInstance().getWindow().getGuiScaledWidth();
-            int height = Minecraft.getInstance().getWindow().getGuiScaledHeight();
-            clips[0].set(0f, 0f, width, height);
+            // Clip rectangles are expressed in OreUI logical coordinates, not vanilla GUI-scaled
+            // coordinates. Using the vanilla size here clips half the UI away when the vanilla
+            // scale is larger than the OreUI override (e.g. maximized window at scale 2).
+            clips[0].set(0f, 0f, OreGuiScale.width(), OreGuiScale.height());
         }
         Rect2f current = clips[depth - 1];
         Rect2f next = clips[depth];
@@ -224,9 +225,14 @@ public final class Fabric26RenderContext implements IRenderContext {
     }
 
     private void enable(Rect2f rect) {
-        float scale = OreGuiScale.renderScale();
-        extractor.enableScissor(Math.round(rect.x() * scale), Math.round(rect.y() * scale),
-                Math.round(rect.right() * scale), Math.round(rect.bottom() * scale));
+        // Scissor rectangles are expressed in the same logical coordinate space as fill/text.
+        // GuiGraphicsExtractor#enableScissor already transforms the rectangle by the current pose,
+        // and begin() applies the OreUI render scale to that pose. Pre-multiplying by renderScale
+        // therefore double-scaled the clip rectangle; whenever renderScale != 1 (OreUI override
+        // differs from the vanilla window scale, e.g. after maximising the window) the clip shrank
+        // quadratically and scrolled/virtualised content was clipped away.
+        extractor.enableScissor(Math.round(rect.x()), Math.round(rect.y()),
+                Math.round(rect.right()), Math.round(rect.bottom()));
     }
 
     private ScreenRectangle currentScissor() {
@@ -235,8 +241,9 @@ public final class Fabric26RenderContext implements IRenderContext {
             return null;
         }
         Rect2f clip = clips[depth];
-        return new ScreenRectangle(Math.round(clip.x()), Math.round(clip.y()),
-                Math.round(clip.width()), Math.round(clip.height()));
+        float scale = OreGuiScale.renderScale();
+        return new ScreenRectangle(Math.round(clip.x() * scale), Math.round(clip.y() * scale),
+                Math.round(clip.width() * scale), Math.round(clip.height() * scale));
     }
 
     private int applyOpacity(int argb) {

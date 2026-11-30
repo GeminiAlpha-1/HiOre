@@ -16,8 +16,17 @@ import org.joml.Vector3f;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
 public final class Fabric26GameObjectRenderer implements IGameObjectRenderer {
     private static final Logger LOG = LoggerFactory.getLogger("oreui-adapter");
+    // Unsupported handles (e.g. showcase preview handles) are reported once per concrete type;
+    // warning on every frame for every slot flooded the log and allocated strings on the render
+    // thread (issue 13, page 7).
+    private static final Set<Class<?>> WARNED_ITEMS = ConcurrentHashMap.newKeySet();
+    private static final Set<Class<?>> WARNED_FLUIDS = ConcurrentHashMap.newKeySet();
+    private static final Class<?> NULL_HANDLE = Void.class;
     private static final float UNIT_SCALE = 1f;
     private static final float GUI_ENTITY_SCALE = 30f;
     private static final float PI = (float) Math.PI;
@@ -40,8 +49,7 @@ public final class Fabric26GameObjectRenderer implements IGameObjectRenderer {
     @Override
     public void submitItem(IItemHandle handle, Rect2f rect, float scale) {
         if (!(handle instanceof Fabric26ItemHandle item)) {
-            LOG.warn("[oreui] unsupported item handle: {}",
-                    handle == null ? "null" : handle.getClass().getName());
+            warnUnsupported(WARNED_ITEMS, handle, "item");
             return;
         }
         GuiGraphicsExtractor target = requireExtractor();
@@ -57,8 +65,7 @@ public final class Fabric26GameObjectRenderer implements IGameObjectRenderer {
     @Override
     public void submitFluid(IFluidHandle handle, Rect2f rect) {
         if (!(handle instanceof Fabric26FluidHandle fluid)) {
-            LOG.warn("[oreui] unsupported fluid handle: {}",
-                    handle == null ? "null" : handle.getClass().getName());
+            warnUnsupported(WARNED_FLUIDS, handle, "fluid");
             return;
         }
         requireExtractor().blitSprite(RenderPipelines.GUI_TEXTURED, fluid.sprite(),
@@ -111,6 +118,14 @@ public final class Fabric26GameObjectRenderer implements IGameObjectRenderer {
         int bottom = top + Math.round(rect.height() * oreScale);
         target.entity(state, GUI_ENTITY_SCALE, origin, rotation, pitchRotation,
                 left, top, right, bottom);
+    }
+
+    private static void warnUnsupported(Set<Class<?>> warned, Object handle, String kind) {
+        Class<?> type = handle == null ? NULL_HANDLE : handle.getClass();
+        if (warned.add(type)) {
+            LOG.warn("[oreui] unsupported {} handle: {}", kind,
+                    handle == null ? "null" : type.getName());
+        }
     }
 
     private GuiGraphicsExtractor requireExtractor() {
