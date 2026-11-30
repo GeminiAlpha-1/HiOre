@@ -1,11 +1,11 @@
-# HiOre (OreUI for Fabric)
+# HiOre
 
 Bedrock OreUI-style UI library for **Minecraft Java Edition 26.2** on Fabric. Client-only. Full documentation: [GitHub Wiki](https://github.com/GeminiAlpha-1/HiOre/wiki).
 
 ## Features
 
 - 29 controls covering atoms, forms, navigation, overlays, scrolling and game objects.
-- Declarative `SceneBuilder` covering all 29 widgets with token-based styles and inline callbacks; mount with one call (`OreUiHost.mount(screen, scene)`).
+- Declarative `SceneBuilder` covering all 29 widgets with token-based styles and inline callbacks; mount with one call (`HiOreHost.mount(screen, scene)`).
 - Page layout templates (`PageLayout`): Top Nav, Sidebar, Single Page and Columns — composition factories over existing widgets, not new controls.
 - Variable icon grids (8/16/32) with integer-multiple upscale, nearest-neighbour downsample and per-run submission.
 - Tabbed page containers with horizontal/vertical strips, icons, closable/addable tabs and scroll overflow.
@@ -33,19 +33,19 @@ No Yarn or Mojang mappings are used: 26.2 ships unobfuscated, so there is no `ma
 
 | Module | Role |
 | :--- | :--- |
-| `oreui-core` | Pure Java primitives, zero third-party dependencies |
-| `oreui-layout` | taffy-java bridge, layout tree, viewport clamp |
-| `oreui-theme` | Semantic tokens and built-in dark theme |
-| `oreui-components` | Widgets, scene DSL, focus/overlay managers, platform interfaces |
-| `oreui-adapter-262` | The only module allowed to reference Minecraft 26.2 / Fabric |
-| `oreui-testmod` | Development-only showcase host |
-| `oreui-consumer-test` | Compile-time consumer of the public API (CI guard) |
+| `hiore-core` | Pure Java primitives, zero third-party dependencies |
+| `hiore-layout` | taffy-java bridge, layout tree, viewport clamp |
+| `hiore-theme` | Semantic tokens and built-in dark theme |
+| `hiore-components` | Widgets, scene DSL, focus/overlay managers, platform interfaces |
+| `hiore-adapter-262` | The only module allowed to reference Minecraft 26.2 / Fabric |
+| `hiore-official-example` | Official example and showcase mod |
+| `hiore-consumer-test` | Compile-time consumer of the public API (CI guard) |
 
 ## Using in another mod
 
 ### Source / Maven
 
-`oreui-adapter-262` is the only runtime (Fabric mod) artifact; the four pure-Java modules are transitive API dependencies. In a Fabric Loom project use `modImplementation` for the adapter (use `modApi` if your own public API exposes OreUI types):
+`hiore-adapter-262` is the only runtime (Fabric mod) artifact; the four pure-Java modules are transitive API dependencies. In a Fabric Loom project use `modImplementation` for the adapter (use `modApi` if your own public API exposes HiOre types):
 
 ```groovy
 repositories {
@@ -54,7 +54,7 @@ repositories {
 }
 
 dependencies {
-    modImplementation "dev.oreui:oreui-adapter-262:26.43.51+26.2"
+    modImplementation "dev.hiore:hiore-adapter-262:26.43.52+26.2"
 }
 ```
 
@@ -62,15 +62,15 @@ Non-Loom builds can use `implementation` for compile-time access and must place 
 
 ### Drop-in mod
 
-For drop-in installation, download `oreui-26.43.51+26.2.jar` from GitHub Releases and place it in `mods/`; it bundles the four pure-Java modules. The showcase mod `oreui-testmod-26.43.51+26.2.jar` is self-contained (adapter plus modules) and demonstrates all controls.
+For drop-in installation, download `hiore-26.43.52+26.2.jar` from GitHub Releases and place it in `mods/`; it bundles the four pure-Java modules. The showcase mod uses its own commit-based name, `HiOreOfficialExample+<short-commit>-26.2.jar` (for example, `HiOreOfficialExample+5dc134f-26.2.jar`); it is self-contained (adapter plus modules) and demonstrates all controls.
 
 Declare a scene and mount it onto any screen (one call, centred, input included):
 
 ```java
 @Override
 protected void init() {
-    OreUiHost.mount(this, SceneBuilder.create(SceneSize.MEDIUM)
-            .label("Hello OreUI")
+    HiOreHost.mount(this, SceneBuilder.create(SceneSize.MEDIUM)
+            .label("Hello HiOre")
             .button("Primary", ButtonVariant.PRIMARY, ControlSize.MD, this::onPrimary)
             .toggle(true)
             .slider(0.5f)
@@ -83,7 +83,7 @@ protected void init() {
 
 `SceneBuilder` exposes all 29 widgets, token-based sizing and inline callbacks; `OreScene` / `OreCanvas` remain the minimal compile-time facade for third parties that cannot reference the adapter. Business drawing beyond the stock widgets goes through `OreCustomRender` on `OreSurface` — never through `IRenderContext`.
 
-`oreui-testmod` renders `OreComponentShowcaseScreen` (13 pages, all 29 controls, component names labelled) and `OreSceneDemoScreen` (one-call declarative mount). Run with `./gradlew :oreui-testmod:runClient`; `Esc` returns to the title screen and `F8` reopens the showcase.
+`hiore-official-example` renders `HiOreComponentShowcaseScreen` (13 pages, all 29 controls, component names labelled) and `HiOreSceneDemoScreen` (one-call declarative mount). Run with `./gradlew :hiore-official-example:runClient`; `Esc` returns to the title screen and `F8` reopens the showcase.
 
 ## Build
 
@@ -93,24 +93,24 @@ Requires JDK 25. The Gradle 9.8.2 wrapper is included.
 ./gradlew --no-daemon --console=plain build
 ./gradlew --no-daemon --console=plain check
 ./gradlew --no-daemon --console=plain publishToMavenLocal
-./gradlew --no-daemon --console=plain :oreui-testmod:runClient
+./gradlew --no-daemon --console=plain :hiore-official-example:runClient
 ```
 
 ## Tests
 
 | Suite | Tests |
 | :--- | :--- |
-| `oreui-core` | 57 |
-| `oreui-layout` | 38 (includes layout budgets, intrinsic height and min-height shrink guards) |
-| `oreui-theme` | 19 |
-| `oreui-components` | 129 |
-| `oreui-adapter-262` | 23 |
+| `hiore-core` | 57 |
+| `hiore-layout` | 38 (includes layout budgets, intrinsic height and min-height shrink guards) |
+| `hiore-theme` | 19 |
+| `hiore-components` | 129 |
+| `hiore-adapter-262` | 23 |
 | root (`ArchUnit`) | 27 |
-| `oreui-testmod` | 1 |
+| `hiore-official-example` | 1 |
 | **Total** | **294** |
 
 ## License and disclaimer
 
-LGPL-3.0-only. See [LICENSE](LICENSE). Vendored taffy code remains under its original MIT license (see `oreui-layout/TAFFY_LICENSE.txt`). Bundled fonts are noted in [NOTICE](NOTICE). Downstream publishers must include LICENSE and NOTICE in their artifacts; this project's Maven jars already embed both and declare the license in the POM.
+LGPL-3.0-only. See [LICENSE](LICENSE). Vendored taffy code remains under its original MIT license (see `hiore-layout/TAFFY_LICENSE.txt`). Bundled fonts are noted in [NOTICE](NOTICE). Downstream publishers must include LICENSE and NOTICE in their artifacts; this project's Maven jars already embed both and declare the license in the POM.
 
 This project is not affiliated with, endorsed by, or sponsored by Mojang Studios or Microsoft. Minecraft is a trademark of Mojang Studios. Release artifacts do not bundle Bedrock Edition assets. Local/self-use builds may reference local game resources for visual comparison; any extracted assets must be excluded from published artifacts and replaced before distribution. Release visuals are original or used under a permissive license.

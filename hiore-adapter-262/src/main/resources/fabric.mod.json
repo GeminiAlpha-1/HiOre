@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "id": "hiore",
+  "version": "${version}",
+  "name": "HiOre",
+  "description": "HiOre — OreUI-style UI library for Minecraft 26.2 (adapter and bundled fonts).",
+  "authors": [
+    "HiOre"
+  ],
+  "license": "LGPL-3.0-only",
+  "environment": "client",
+  "depends": {
+    "fabricloader": ">=0.19.3",
+    "fabric-api": "*",
+    "minecraft": "~26.2"
+  }
+}

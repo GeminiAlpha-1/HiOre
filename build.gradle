@@ -56,7 +56,7 @@ subprojects {
         }
     }
 
-    def publishable = ['oreui-core', 'oreui-layout', 'oreui-theme', 'oreui-components', 'oreui-adapter-262']
+    def publishable = ['hiore-core', 'hiore-layout', 'hiore-theme', 'hiore-components', 'hiore-adapter-262']
     if (publishable.contains(project.name)) {
         apply plugin: 'maven-publish'
 
@@ -72,7 +72,7 @@ subprojects {
                     artifactId project.name
                     pom {
                         name = project.name
-                        description = 'OreUI-style UI library for Minecraft Java 26.2 (Fabric)'
+                        description = 'HiOre — OreUI-style UI library for Minecraft Java 26.2 (Fabric)'
                         licenses {
                             license {
                                 name = 'GNU Lesser General Public License v3.0 only'
@@ -91,11 +91,11 @@ dependencies {
     testImplementation "com.tngtech.archunit:archunit-junit5:1.5.1"
     testImplementation "org.junit.jupiter:junit-jupiter:5.14.4"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher:1.14.4"
-    testImplementation project(':oreui-core')
-    testImplementation project(':oreui-layout')
-    testImplementation project(':oreui-theme')
-    testImplementation project(':oreui-components')
-    testImplementation project(':oreui-consumer-test')
+    testImplementation project(':hiore-core')
+    testImplementation project(':hiore-layout')
+    testImplementation project(':hiore-theme')
+    testImplementation project(':hiore-components')
+    testImplementation project(':hiore-consumer-test')
 }
 
 test {
@@ -131,7 +131,7 @@ tasks.register('verifyDocs') {
 }
 
 check.dependsOn verifyDocs
-def publishableProjects = [':oreui-core', ':oreui-layout', ':oreui-theme', ':oreui-components', ':oreui-adapter-262']
+def publishableProjects = [':hiore-core', ':hiore-layout', ':hiore-theme', ':hiore-components', ':hiore-adapter-262']
 
 tasks.register('verifyPublishMetadata') {
     group = 'verification'

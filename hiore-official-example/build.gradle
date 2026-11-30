@@ -1,0 +1,134 @@
+plugins {
+    id 'net.fabricmc.fabric-loom'
+}
+
+loom {
+    splitEnvironmentSourceSets()
+
+    mods {
+        'hiore-official-example' {
+            sourceSet sourceSets.main
+            sourceSet sourceSets.client
+        }
+    }
+
+    runs {
+        client {
+            if (project.hasProperty('hioreGuiScale')) {
+                vmArg "-Dhiore.guiScale=${project.property('hioreGuiScale')}"
+            }
+            if (project.hasProperty('hioreWidth')) {
+                programArgs '--width', project.property('hioreWidth').toString()
+            }
+            if (project.hasProperty('hioreHeight')) {
+                programArgs '--height', project.property('hioreHeight').toString()
+            }
+            if (project.hasProperty('hioreBackend')) {
+                programArgs '--graphicsBackend', project.property('hioreBackend').toString()
+            }
+            if (project.hasProperty('hioreSmoke')) {
+                vmArg "-Dhiore.smoke=${project.property('hioreSmoke')}"
+            }
+            if (project.hasProperty('hioreShot')) {
+                vmArg "-Dhiore.shot=${project.property('hioreShot')}"
+            }
+            if (project.hasProperty('hioreWorld')) {
+                vmArg "-Dhiore.world=${project.property('hioreWorld')}"
+            }
+            if (project.hasProperty('hioreV2')) {
+                vmArg "-Dhiore.v2=${project.property('hioreV2')}"
+            }
+            if (project.hasProperty('hioreShowcase')) {
+                vmArg "-Dhiore.showcase=${project.property('hioreShowcase')}"
+            }
+            if (project.hasProperty('hioreScene')) {
+                vmArg "-Dhiore.scene=${project.property('hioreScene')}"
+            }
+            if (project.hasProperty('hiorePage')) {
+                vmArg "-Dhiore.page=${project.property('hiorePage')}"
+            }
+
+            if (project.hasProperty('hioreDump')) {
+                vmArg "-Dhiore.dump=${project.property('hioreDump')}"
+            }
+            if (project.hasProperty('hioreResizeTest')) {
+                vmArg "-Dhiore.resizeTest=${project.property('hioreResizeTest')}"
+            }
+            if (project.hasProperty('hioreDualHost')) {
+                vmArg "-Dhiore.dualHost=${project.property('hioreDualHost')}"
+            }
+            if (project.hasProperty('hiorePages')) {
+                vmArg "-Dhiore.pages=${project.property('hiorePages')}"
+            }
+            if (project.hasProperty('hiorePopups')) {
+                vmArg "-Dhiore.popups=${project.property('hiorePopups')}"
+            }
+            if (System.getProperty('hiore.smoke') != null) {
+                vmArg "-Dhiore.smoke=${System.getProperty('hiore.smoke')}"
+            }
+            if (System.getProperty('hiore.pages') != null) {
+                vmArg "-Dhiore.pages=${System.getProperty('hiore.pages')}"
+            }
+            if (System.getProperty('hiore.dualHost') != null) {
+                vmArg "-Dhiore.dualHost=${System.getProperty('hiore.dualHost')}"
+            }
+        }
+    }
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    implementation project(':hiore-adapter-262')
+    implementation project(':hiore-core')
+
+    testImplementation sourceSets.client.output
+    testImplementation "org.junit.jupiter:junit-jupiter:5.14.4"
+    testImplementation "com.tngtech.archunit:archunit-junit5:1.5.1"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher:1.14.4"
+}
+
+processResources {
+    inputs.property 'version', project.version
+    from(rootProject.file('hiore-adapter-262/src/main/resources')) {
+        include 'assets/hiore/shaders/**'
+    }
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+
+tasks.withType(Jar).configureEach {
+    from(rootProject.file('LICENSE'))
+    from(rootProject.file('NOTICE'))
+}
+
+def demoModules = [':hiore-adapter-262', ':hiore-core', ':hiore-layout', ':hiore-theme', ':hiore-components']
+
+tasks.register('demoJar', Jar) {
+    group = 'build'
+    description = 'Builds the self-contained HiOre showcase mod with adapter and pure-Java modules nested.'
+    archiveBaseName = 'hiore-official-example'
+    archiveClassifier = 'demo'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    dependsOn tasks.named('jar')
+    demoModules.each { dependsOn "${it}:jar" }
+    from({ zipTree(tasks.named('jar').get().archiveFile) }) {
+        exclude 'META-INF/MANIFEST.MF'
+        exclude 'META-INF/jars/**'
+        exclude 'LICENSE'
+        exclude 'NOTICE'
+    }
+    demoModules.each { path ->
+        from({ project(path).tasks.named('jar').get().archiveFile }) {
+            into 'META-INF/jars'
+        }
+    }
+}
+
+assemble.dependsOn demoJar
+
+check.dependsOn checkstyleClient

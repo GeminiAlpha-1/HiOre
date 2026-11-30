@@ -3,7 +3,7 @@
         "-//Checkstyle//DTD SuppressionFilter Configuration 1.2//EN"
         "https://checkstyle.org/dtds/suppressions_1_2.dtd">
 <suppressions>
-    <suppress files=".*[\\/]oreui-theme[\\/]src[\\/]main[\\/]java[\\/]dev[\\/]oreui[\\/]theme[\\/]OreTokens\.java"
+    <suppress files=".*[\\/]hiore-theme[\\/]src[\\/]main[\\/]java[\\/]dev[\\/]hiore[\\/]theme[\\/]OreTokens\.java"
               checks="RegexpSinglelineJava"/>
     <suppress files=".*[\\/]src[\\/]test[\\/].*"
               checks="RegexpSinglelineJava"/>

@@ -9,9 +9,9 @@ Run the positive+negative self-test first:
 
 Real gate:
   python tools/screenshot-diff.py \
-      --baseline oreui-testmod/run/screenshots/baseline-p27 \
-      --candidate oreui-testmod/run/screenshots \
-      --pattern "oreui-p27-*"
+      --baseline hiore-official-example/run/screenshots/baseline-p27 \
+      --candidate hiore-official-example/run/screenshots \
+      --pattern "hiore-p27-*"
 
 Baseline provenance:
   - The baseline directory must come from an independent, committed build (for example the last

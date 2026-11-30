@@ -1,0 +1,37 @@
+package dev.hiore.components.render;
+
+import dev.hiore.components.IconKey;
+import dev.hiore.components.platform.IText;
+import dev.hiore.core.geom.Rect2f;
+import dev.hiore.theme.Border;
+import dev.hiore.theme.ColorRole;
+import dev.hiore.theme.Radius;
+import dev.hiore.theme.SizeToken;
+import dev.hiore.theme.Space;
+import dev.hiore.theme.TypeRole;
+
+/**
+ * Restricted primitive surface handed to {@link OreCustomRender}. It exposes submitted primitives
+ * and token lookups only; it never exposes the raw {@code IRenderContext}.
+ */
+public interface CustomRenderContext {
+    Rect2f bounds();
+
+    int color(ColorRole role);
+
+    float space(Space space);
+
+    float size(SizeToken token);
+
+    float radius(Radius radius);
+
+    void rect(Rect2f rect, ColorRole role);
+
+    void roundedRect(Rect2f rect, ColorRole role, Radius radius);
+
+    void outline(Rect2f rect, ColorRole role, Border thickness);
+
+    void text(Rect2f box, IText text, TypeRole role, ColorRole color);
+
+    void icon(Rect2f box, IconKey key, ColorRole role);
+}

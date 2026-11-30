@@ -1,4 +1,4 @@
-HiOre (OreUI for Fabric)
+HiOre
 Copyright (C) 2026 HiOre contributors
 
 This project is licensed under the GNU Lesser General Public License,
@@ -7,11 +7,11 @@ version 3 only. See the LICENSE file for the full text.
 Third-party components
 ----------------------
 - taffy-java (dev.vfyjxf.taffy), vendored at commit b594b52, MIT License.
-  See oreui-layout/TAFFY_LICENSE.txt and oreui-layout/TAFFY_VENDOR.txt.
+  See hiore-layout/TAFFY_LICENSE.txt and hiore-layout/TAFFY_VENDOR.txt.
 
 Bundled fonts
 -------------
-The adapter bundle ships two fonts under assets/oreui/font:
+The adapter bundle ships two fonts under assets/hiore/font:
 - Minecraft Ten (minecraft_ten.ttf): distributed by Mojang Studios as part of
   Minecraft. Bundled in this repository and in release artifacts with the
   explicit permission of the project owner (2026-11-19). All rights remain with

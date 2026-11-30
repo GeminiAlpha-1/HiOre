@@ -1,0 +1,43 @@
+plugins {
+    id 'net.fabricmc.fabric-loom'
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+
+    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
+
+    api project(':hiore-components')
+    testImplementation "org.junit.jupiter:junit-jupiter:5.14.4"
+    testImplementation "com.tngtech.archunit:archunit-junit5:1.5.1"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher:1.14.4"
+}
+processResources {
+    inputs.property 'version', project.version
+    filesMatching('fabric.mod.json') {
+        expand 'version': project.version
+    }
+}
+def pureModules = [':hiore-core', ':hiore-layout', ':hiore-theme', ':hiore-components']
+
+tasks.register('standaloneJar', Jar) {
+    group = 'build'
+    description = 'Builds a drop-in HiOre front mod with the pure-Java modules nested.'
+    archiveBaseName = rootProject.archives_base_name
+    archiveClassifier = 'standalone'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    dependsOn tasks.named('jar')
+    pureModules.each { dependsOn "${it}:jar" }
+    from({ zipTree(tasks.named('jar').get().archiveFile) }) {
+        exclude 'META-INF/MANIFEST.MF'
+        exclude 'META-INF/jars/**'
+    }
+    pureModules.each { path ->
+        from({ project(path).tasks.named('jar').get().archiveFile }) {
+            into 'META-INF/jars'
+        }
+    }
+}
+
+assemble.dependsOn standaloneJar

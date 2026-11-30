@@ -20,13 +20,16 @@ jobs:
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
       - run: chmod +x gradlew
-      - run: ./gradlew --no-daemon --console=plain :oreui-adapter-262:standaloneJar :oreui-testmod:demoJar
+      - run: ./gradlew --no-daemon --console=plain :hiore-adapter-262:standaloneJar :hiore-official-example:demoJar
       - name: Collect release jars
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
+          SHORT_SHA="$(git rev-parse --short=7 HEAD)"
+          MC_VERSION="${VERSION#*+}"
           mkdir -p dist
-          cp "oreui-adapter-262/build/libs/oreui-${VERSION}-standalone.jar" "dist/oreui-${VERSION}.jar"
-          cp "oreui-testmod/build/libs/oreui-testmod-${VERSION}-demo.jar" "dist/oreui-testmod-${VERSION}.jar"
+          cp "hiore-adapter-262/build/libs/hiore-${VERSION}-standalone.jar" "dist/hiore-${VERSION}.jar"
+          cp "hiore-official-example/build/libs/hiore-official-example-${VERSION}-demo.jar" \
+            "dist/HiOreOfficialExample+${SHORT_SHA}-${MC_VERSION}.jar"
           ls -l dist
       - name: Publish GitHub Release
         env:
@@ -36,6 +39,6 @@ jobs:
             gh release upload "$GITHUB_REF_NAME" dist/*.jar --clobber
           else
             gh release create "$GITHUB_REF_NAME" dist/*.jar \
-              --title "${GITHUB_REF_NAME#v}" \
+              --title "HiOre ${GITHUB_REF_NAME#v}" \
               --generate-notes
           fi

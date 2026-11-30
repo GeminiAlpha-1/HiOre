@@ -9,11 +9,11 @@ pluginManagement {
     }
 }
 
-rootProject.name = 'oreui'
-include 'oreui-core'
-include 'oreui-layout'
-include 'oreui-theme'
-include 'oreui-components'
-include 'oreui-adapter-262'
-include 'oreui-testmod'
-include 'oreui-consumer-test'
+rootProject.name = 'hiore'
+include 'hiore-core'
+include 'hiore-layout'
+include 'hiore-theme'
+include 'hiore-components'
+include 'hiore-adapter-262'
+include 'hiore-official-example'
+include 'hiore-consumer-test'

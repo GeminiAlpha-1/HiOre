@@ -1,0 +1,9 @@
+package dev.hiore.components.platform;
+
+import java.util.List;
+
+public interface IText {
+    String key();
+
+    List<Object> args();
+}
