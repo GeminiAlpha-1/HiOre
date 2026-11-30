@@ -95,6 +95,7 @@ public final class OreTabs extends OreInteractive {
         private int naturalWidth;
         private int naturalGlyphCount;
         private int cachedLength = -1;
+        private int cachedBudget = Integer.MIN_VALUE;
         private boolean cachedCloseable;
         private TabTextOrientation cachedOrientation;
         private LiteralText display = new LiteralText("");
@@ -362,25 +363,27 @@ public final class OreTabs extends OreInteractive {
     private void prepareVisual(int index, int length) {
         Tab tab = tabs.get(index);
         Visual visual = visuals.get(index);
-        if (visual.cachedLength == length && visual.cachedCloseable == tab.closeable()) {
+        int close = tab.closeable() ? CLOSE_SIZE + metrics.gap() : 0;
+        int budget = textBudget(length);
+        if (visual.cachedLength == length && visual.cachedCloseable == tab.closeable()
+                && visual.cachedBudget == budget) {
             return;
         }
         visual.cachedLength = length;
         visual.cachedCloseable = tab.closeable();
+        visual.cachedBudget = budget;
         visual.iconSize = tab.icon() == null ? 0 : metrics.iconSize();
-        int close = tab.closeable() ? CLOSE_SIZE + metrics.gap() : 0;
         if (textOrientation == TabTextOrientation.HORIZONTAL) {
             int inline = visual.iconSize + (visual.iconSize == 0 ? 0 : metrics.gap());
-            int maxText = Math.max(0, length - PAD_X * 2 - inline - close);
+            int maxText = Math.max(0, budget - PAD_X * 2 - inline - close);
             String display = TextGeometry.ellipsize(visual.resolved, maxText, this::measureWidth);
             visual.display = new LiteralText(display);
             visual.displayMetrics = context.textMeasurer().measure(visual.display, TypeRole.LABEL, 0f);
             visual.glyphs = List.of();
         } else {
             int line = TypeRole.LABEL.lineHeight();
-            int maxGlyphs = placement.vertical()
-                    ? Math.max(0, (length - PAD_Y * 2 - close) / line)
-                    : Math.max(0, (length - PAD_X * 2 - close) / line);
+            int pad = placement.vertical() ? PAD_Y : PAD_X;
+            int maxGlyphs = Math.max(0, (budget - pad * 2 - close) / line);
             List<Glyph> glyphs = new ArrayList<>();
             String text = visual.resolved;
             for (int i = 0; i < text.length() && glyphs.size() < maxGlyphs; ) {
@@ -398,6 +401,19 @@ public final class OreTabs extends OreInteractive {
             visual.glyphs = glyphs;
             visual.displayMetrics = null;
         }
+    }
+
+    /**
+     * Length (logical pixels) available to the tab's text along the axis it actually runs.
+     * Horizontal text advances along the cross axis on a vertical strip (so the strip width bounds
+     * it, not the tab height); vertical text stacks along the main axis. Using the wrong axis
+     * collapsed vertical-tab labels to an ellipsis even when there was plenty of room.
+     */
+    private int textBudget(int length) {
+        if (textOrientation == TabTextOrientation.HORIZONTAL) {
+            return placement.vertical() ? Math.round(bounds().width()) : length;
+        }
+        return placement.vertical() ? length : Math.round(bounds().height());
     }
 
     private int measureWidth(CharSequence text) {
@@ -480,6 +496,10 @@ public final class OreTabs extends OreInteractive {
 
     @Override
     public void renderBackground(IRenderContext ctx) {
+        if (bounds().isEmpty() || visuals.size() < tabs.size()) {
+            return;
+        }
+
         int count = tabs.size();
         int total = 0;
         for (int i = 0; i < count; i++) {
@@ -497,7 +517,10 @@ public final class OreTabs extends OreInteractive {
         fill(ctx, ColorRole.BEVEL_LIGHT, x + Border.HAIRLINE.value(), y + Border.HAIRLINE.value(), w - Border.THICK.value(), Border.HAIRLINE.value());
         fill(ctx, ColorRole.BEVEL_DARK, x + Border.HAIRLINE.value(), y + h - Border.THICK.value(), w - Border.THICK.value(), Border.HAIRLINE.value());
 
-        ctx.pushClip(bounds());
+        boolean clipped = scrollable && scrollOffset > 0f;
+        if (clipped) {
+            ctx.pushClip(bounds());
+        }
         try {
             int start = 0;
             for (int i = 0; i < count; i++) {
@@ -514,14 +537,27 @@ public final class OreTabs extends OreInteractive {
                 fillAddHover(ctx);
             }
         } finally {
-            ctx.popClip();
+            if (clipped) {
+                ctx.popClip();
+            }
         }
         drawFocus(ctx);
     }
 
     @Override
     public void renderForeground(IRenderContext ctx) {
-        ctx.pushClip(bounds());
+        if (bounds().isEmpty() || visuals.size() < tabs.size()) {
+            return;
+        }
+
+        int total = 0;
+        for (int i = 0; i < tabs.size(); i++) {
+            total += tabLength(i, tabs.size());
+        }
+        boolean clipped = scrollable && scrollOffset > 0f;
+        if (clipped) {
+            ctx.pushClip(bounds());
+        }
         try {
             int start = 0;
             for (int i = 0; i < tabs.size(); i++) {
@@ -534,7 +570,9 @@ public final class OreTabs extends OreInteractive {
                 drawAddButton(ctx);
             }
         } finally {
-            ctx.popClip();
+            if (clipped) {
+                ctx.popClip();
+            }
         }
     }
 
@@ -667,19 +705,32 @@ public final class OreTabs extends OreInteractive {
     }
 
     private boolean overClose(float x, float y, int index) {
+        Tab tab = tabs.get(index);
+        if (!tab.closeable()) {
+            return false;
+        }
         int count = tabs.size();
         int start = 0;
         for (int i = 0; i < index; i++) {
             start += tabLength(i, count);
         }
         int length = tabLength(index, count);
-        float main = placement.vertical() ? y - bounds().y() : x - bounds().x();
-        float cross = placement.vertical() ? x - bounds().x() : y - bounds().y();
-        float viewStart = start - scrollOffset;
-        float closeStart = viewStart + length - PAD_X - CLOSE_SIZE;
-        float crossLimit = placement.vertical() ? bounds().width() : bounds().height();
-        return main >= closeStart && main <= closeStart + CLOSE_SIZE
-                && cross >= 0f && cross <= crossLimit;
+        int viewStart = start - Math.round(scrollOffset);
+        // Mirror drawTab's close-icon rectangle exactly. The old hit test spanned the whole cross
+        // axis and an offset slab of the main axis, so clicking the tab body (or blank space next to
+        // the icon) could close the tab. Only the glyph area (with a 1px tolerance) should close.
+        float iconX;
+        float iconY;
+        if (placement.vertical()) {
+            iconX = bounds().x() + bounds().width() - PAD_X - CLOSE_SIZE;
+            iconY = bounds().y() + viewStart + (length - CLOSE_SIZE) * 0.5f;
+        } else {
+            iconX = bounds().x() + viewStart + length - PAD_X - CLOSE_SIZE;
+            iconY = bounds().y() + (bounds().height() - CLOSE_SIZE) * 0.5f;
+        }
+        float tolerance = 1f;
+        return x >= iconX - tolerance && x <= iconX + CLOSE_SIZE + tolerance
+                && y >= iconY - tolerance && y <= iconY + CLOSE_SIZE + tolerance;
     }
 
     private int indexAt(float x, float y) {

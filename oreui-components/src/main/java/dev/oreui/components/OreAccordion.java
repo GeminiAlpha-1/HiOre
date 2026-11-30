@@ -3,7 +3,6 @@ package dev.oreui.components;
 import dev.oreui.components.platform.IRenderContext;
 import dev.oreui.components.platform.IText;
 import dev.oreui.components.platform.TextMetrics;
-import dev.oreui.core.geom.Rect2f;
 import dev.oreui.layout.LayoutStyle;
 import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
@@ -14,6 +13,19 @@ import dev.oreui.theme.TypeRole;
 import java.util.ArrayList;
 import java.util.List;
 
+/**
+ * Accordion container.
+ *
+ * <p>The accordion owns every background and border. Rows (headers and the expanded content's
+ * children) only contribute foreground/decorations: the container fills each row's background with
+ * a HAIRLINE inset and leaves a HAIRLINE gap between rows for the separator, so a border quad never
+ * intersects a fill. This is required because MC 26.2 orders GUI elements by bounding-box
+ * intersection — a border that overlaps a fill can be pushed underneath it (issues 14/15).
+ *
+ * <p>The expanded content's own root background/border is intentionally skipped (its area is painted
+ * by this container), which removes the double frame an {@code OreSurface} content used to draw.
+ * Inner descendants still render their own backgrounds, and all foregrounds render normally.
+ */
 public final class OreAccordion extends OreWidget {
     private final AccordionMode mode;
     private final List<Section> sections = new ArrayList<>();
@@ -56,6 +68,11 @@ public final class OreAccordion extends OreWidget {
         int index = sections.size();
         header.onClick = () -> toggle(index);
         section.header = header;
+        // Rows span the accordion width. Clearing the content's explicit width lets taffy's default
+        // stretch resolve it in the SAME layout pass (issue 13).
+        if (!Float.isNaN(content.style().width())) {
+            content.style().width(Float.NaN);
+        }
         sections.add(section);
         rebuildChildren();
         return this;
@@ -78,18 +95,87 @@ public final class OreAccordion extends OreWidget {
 
     @Override
     public void renderBackground(IRenderContext ctx) {
-        for (Section section : sections) {
-            if (!section.expanded) {
-                continue;
-            }
-            Rect2f area = section.content.bounds();
-            if (area.isEmpty()) {
-                continue;
-            }
-            fill(ctx, ColorRole.SURFACE_CARD, area.x(), area.y(), area.width(), area.height());
-            outline(ctx, ColorRole.BORDER_OUTER, area.x(), area.y(), area.width(), area.height(), Border.HAIRLINE.value());
+        if (isQuarantined()) {
+            return;
         }
-        super.renderBackground(ctx);
+        float x = bounds().x();
+        float y = bounds().y();
+        float w = bounds().width();
+        float h = bounds().height();
+        if (w <= 0f || h <= 0f) {
+            return;
+        }
+        float t = Border.HAIRLINE.value();
+        List<OreWidget> rows = children();
+
+        // Row backgrounds: inset left/right by t; leave a t gap at the bottom of every row (a
+        // separator, or the outer bottom edge for the last row) and a t gap at the very top (outer
+        // top edge). Gaps are therefore exactly t and are filled by border quads — never by fills.
+        for (int i = 0; i < rows.size(); i++) {
+            OreWidget row = rows.get(i);
+            float top = row.bounds().y() + (i == 0 ? t : 0f);
+            float bottom = row.bounds().bottom() - t;
+            float bh = bottom - top;
+            if (bh > 0f) {
+                fill(ctx, ColorRole.SURFACE_CARD, x + t, top, w - t * 2f, bh);
+            }
+            if (row instanceof Header) {
+                // Top highlight must hug whatever borders it above: the outer top edge for the first
+                // row (its fill starts at +t) or the separator for later rows (fill starts at row
+                // top). Anchoring the bevel to the fill top removes the stray 1px gap (issue 15).
+                fill(ctx, ColorRole.BEVEL_LIGHT, x + t, top, w - t * 2f, t);
+            }
+        }
+
+        // Header decoration (top highlight + focus ring) sits on the row fill.
+        for (Section section : sections) {
+            Header header = section.header;
+            if (header.parent() == this) {
+                try {
+                    header.renderBackground(ctx);
+                } catch (Throwable throwable) {
+                    header.quarantine("renderBackground", throwable);
+                }
+            }
+            if (section.expanded) {
+                renderInnerBackgrounds(section.content, ctx);
+            }
+        }
+
+        drawFrame(ctx, x, y, w, h);
+    }
+
+    /**
+     * Renders the backgrounds of the content's descendants but skips the content root, whose area is
+     * painted by the accordion (so an {@code OreSurface} content no longer draws a second frame).
+     */
+    private void renderInnerBackgrounds(OreWidget content, IRenderContext ctx) {
+        for (OreWidget child : content.children()) {
+            if (child.isQuarantined()) {
+                continue;
+            }
+            try {
+                child.renderBackground(ctx);
+            } catch (Throwable throwable) {
+                child.quarantine("renderBackground", throwable);
+            }
+        }
+    }
+
+    private void drawFrame(IRenderContext ctx, float x, float y, float w, float h) {
+        float t = Border.HAIRLINE.value();
+        fill(ctx, ColorRole.BORDER_OUTER, x, y, w, t);
+        fill(ctx, ColorRole.BORDER_OUTER, x, y + h - t, w, t);
+        fill(ctx, ColorRole.BORDER_OUTER, x, y, t, h);
+        fill(ctx, ColorRole.BORDER_OUTER, x + w - t, y, t, h);
+        List<OreWidget> rows = children();
+        for (int i = 1; i < rows.size(); i++) {
+            // The previous row left a t gap immediately above this row's top.
+            float sy = rows.get(i).bounds().y() - t;
+            if (sy > y + t && sy < y + h - t) {
+                fill(ctx, ColorRole.BORDER_OUTER, x + t, sy, w - t * 2f, t);
+            }
+        }
     }
 
     private static final class Section {
@@ -114,7 +200,6 @@ public final class OreAccordion extends OreWidget {
             super(context);
             this.title = title;
             style().height(SizeToken.TAB_HEIGHT.value());
-            style().width(SizeToken.SLIDER_WIDTH.value());
         }
 
         @Override
@@ -124,16 +209,7 @@ public final class OreAccordion extends OreWidget {
 
         @Override
         public void renderBackground(IRenderContext ctx) {
-            float x = bounds().x();
-            float y = bounds().y();
-            float w = bounds().width();
-            float h = bounds().height();
-            fill(ctx, ColorRole.SURFACE_CARD, x, y, w, h);
-            fill(ctx, ColorRole.BORDER_OUTER, x, y, w, Border.HAIRLINE.value());
-            fill(ctx, ColorRole.BORDER_OUTER, x, y + h - Border.HAIRLINE.value(), w, Border.HAIRLINE.value());
-            fill(ctx, ColorRole.BORDER_OUTER, x, y, Border.HAIRLINE.value(), h);
-            fill(ctx, ColorRole.BORDER_OUTER, x + w - Border.HAIRLINE.value(), y, Border.HAIRLINE.value(), h);
-            fill(ctx, ColorRole.BEVEL_LIGHT, x + Border.HAIRLINE.value(), y + Border.HAIRLINE.value(), w - Border.THICK.value(), Border.HAIRLINE.value());
+            // The top highlight is drawn by the accordion so it can anchor to the row fill top.
             drawFocus(ctx);
         }
 

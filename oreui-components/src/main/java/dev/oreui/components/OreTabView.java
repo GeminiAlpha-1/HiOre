@@ -18,6 +18,7 @@ public final class OreTabView extends OreWidget {
     private final OreTabs tabs;
     private final OreSurface content;
     private final List<Page> pages = new ArrayList<>();
+    private OreTabs.TabMetrics metrics;
     private Page current;
     private int selected;
     private IntConsumer onClose;
@@ -28,13 +29,20 @@ public final class OreTabView extends OreWidget {
         super(context);
         Objects.requireNonNull(placement, "placement");
         boolean vertical = placement.vertical();
-        style().direction(vertical ? LayoutStyle.Direction.ROW : LayoutStyle.Direction.COLUMN)
+        LayoutStyle.Direction direction = switch (placement) {
+            case TOP -> LayoutStyle.Direction.COLUMN_REVERSE;
+            case BOTTOM -> LayoutStyle.Direction.COLUMN;
+            case LEFT -> LayoutStyle.Direction.ROW_REVERSE;
+            case RIGHT -> LayoutStyle.Direction.ROW;
+        };
+        style().direction(direction)
                 .width(SizeToken.TABVIEW_DEFAULT_WIDTH.value()).height(SizeToken.TOAST_WIDTH.value()).gap(0f);
 
         OreTabs.TabMetrics metrics = vertical
                 ? OreTabs.TabMetrics.fixed(SizeToken.TAB_STRIP_WIDTH, SizeToken.TAB_HEIGHT_MD)
                 : OreTabs.TabMetrics.fixed(SizeToken.TAB_WIDTH_MD, SizeToken.TAB_HEIGHT_MD);
         tabs = new OreTabs(context, placement, List.of());
+        this.metrics = metrics;
         tabs.setMetrics(metrics);
         tabs.setSizing(OreTabs.TabSizing.EQUAL);
         tabs.setScrollable(true);
@@ -47,24 +55,47 @@ public final class OreTabView extends OreWidget {
         content.style().gap(Space.XS.value());
         applyStripSize(vertical, metrics);
 
-        if (placement == OreTabs.TabPlacement.TOP || placement == OreTabs.TabPlacement.LEFT) {
-            addChild(tabs);
-            addChild(content);
-        } else {
-            addChild(content);
-            addChild(tabs);
-        }
+        // Children are laid out on a reverse main axis for TOP/LEFT: content is added first (and
+        // painted last? no — strip is painted after content because it is the second child), the
+        // strip occupies the main-axis start (top/left), and the page surface fills the remainder.
+        addChild(content);
+        addChild(tabs);
     }
+
 
     private void applyStripSize(boolean vertical, OreTabs.TabMetrics metrics) {
         float width = style().width();
         float height = style().height();
-        if (vertical) {
-            tabs.style().width(metrics.width()).height(height).flexGrow(0f);
-            content.style().width(Border.HAIRLINE.value()).height(height).flexGrow(Border.HAIRLINE.value());
-        } else {
-            tabs.style().width(width).height(metrics.height()).flexGrow(0f);
-            content.style().width(width).height(Border.HAIRLINE.value()).flexGrow(Border.HAIRLINE.value());
+        Insets padding = content.style().padding();
+        float tabWidth = vertical ? metrics.width() : width;
+        float tabHeight = vertical ? height : metrics.height();
+        float contentWidth = vertical
+                ? Math.max(0f, width - metrics.width() - padding.left() - padding.right()) : width;
+        float contentHeight = vertical ? height
+                : Math.max(0f, height - metrics.height() - padding.top() - padding.bottom());
+        if (tabs.style().width() != tabWidth) {
+            tabs.style().width(tabWidth);
+        }
+        if (tabs.style().height() != tabHeight) {
+            tabs.style().height(tabHeight);
+        }
+        if (tabs.style().minWidth() != tabWidth) {
+            tabs.style().minWidth(tabWidth);
+        }
+        if (tabs.style().minHeight() != tabHeight) {
+            tabs.style().minHeight(tabHeight);
+        }
+        if (tabs.style().flexGrow() != 0f) {
+            tabs.style().flexGrow(0f);
+        }
+        if (content.style().width() != contentWidth) {
+            content.style().width(contentWidth);
+        }
+        if (content.style().height() != contentHeight) {
+            content.style().height(contentHeight);
+        }
+        if (content.style().flexGrow() != 0f) {
+            content.style().flexGrow(0f);
         }
     }
 
@@ -209,8 +240,17 @@ public final class OreTabView extends OreWidget {
     }
 
     public void setMetrics(OreTabs.TabMetrics metrics) {
+        this.metrics = metrics;
         tabs.setMetrics(metrics);
         applyStripSize(tabs.placement().vertical(), metrics);
+    }
+
+    @Override
+    public void syncFrames() {
+        // Style width/height may be assigned after construction; re-derive strip/content sizes from
+        // the live view size so the fixed main-axis split never goes stale (P31).
+        applyStripSize(tabs.placement().vertical(), metrics);
+        super.syncFrames();
     }
 
     public void setTabWidth(SizeToken width) {

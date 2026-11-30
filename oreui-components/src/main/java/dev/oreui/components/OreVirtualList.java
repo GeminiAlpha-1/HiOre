@@ -1,6 +1,7 @@
 package dev.oreui.components;
 
 import dev.oreui.components.platform.IRenderContext;
+import dev.oreui.core.geom.Rect2f;
 import dev.oreui.layout.LayoutEngine;
 import dev.oreui.theme.Border;
 import dev.oreui.theme.ColorRole;
@@ -33,6 +34,9 @@ public final class OreVirtualList<T> extends OreWidget {
     private float[] offsets = new float[1];
     private float scroll;
     private int firstIndex;
+    private final Rect2f thumb = new Rect2f();
+    private boolean draggingThumb;
+    private float dragOffset;
 
     public OreVirtualList(ComponentContext context, RowHeightPolicy policy, float rowHeight,
                           List<T> items, VirtualRowFactory<T> factory) {
@@ -147,19 +151,52 @@ public final class OreVirtualList<T> extends OreWidget {
     }
 
     @Override
+    public OreWidget hitTest(float x, float y) {
+        // Rows span the full width and would otherwise swallow clicks on the track; a press on the
+        // scrollbar column must resolve to the list itself so the thumb can be dragged.
+        if (scrollable() && contains(x, y) && overScrollbar(x)) {
+            return this;
+        }
+        return super.hitTest(x, y);
+    }
+
+    @Override
     public boolean pointerDown(float x, float y) {
+        if (!bounds().contains(x, y)) {
+            return false;
+        }
+        if (scrollable() && overScrollbar(x)) {
+            updateThumb();
+            if (thumb.contains(x, y)) {
+                draggingThumb = true;
+                dragOffset = y - thumb.y();
+            } else {
+                scrollThumbTo(y - thumb.height() * 0.5f);
+                draggingThumb = true;
+                dragOffset = thumb.height() * 0.5f;
+            }
+            return true;
+        }
         OreWidget row = rowAt(y);
         return row != null && row.pointerDown(x, y);
     }
 
     @Override
     public boolean pointerUp(float x, float y) {
+        if (draggingThumb) {
+            draggingThumb = false;
+            return true;
+        }
         OreWidget row = rowAt(y);
         return row != null && row.pointerUp(x, y);
     }
 
     @Override
     public boolean pointerMove(float x, float y) {
+        if (draggingThumb) {
+            scrollThumbTo(y - dragOffset);
+            return true;
+        }
         OreWidget row = rowAt(y);
         return row != null && row.pointerMove(x, y);
     }
@@ -198,15 +235,48 @@ public final class OreVirtualList<T> extends OreWidget {
         float y = bounds().y() + BORDER;
         float height = bounds().height() - BORDER * Border.THICK.value();
         fill(ctx, ColorRole.SCROLL_TRACK, x, y, trackWidth, height);
+        if (totalHeight() <= 0f) {
+            return;
+        }
+        updateThumb();
+        fill(ctx, draggingThumb ? ColorRole.SCROLL_THUMB_HOVER : ColorRole.SCROLL_THUMB,
+                thumb.x(), thumb.y(), thumb.width(), thumb.height());
+    }
+
+    private boolean overScrollbar(float x) {
+        return x >= bounds().right() - SizeToken.SCROLLBAR_W.value() - SCROLLBAR_PAD;
+    }
+
+    private boolean scrollable() {
+        return totalHeight() > bounds().height() + HEIGHT_EPSILON;
+    }
+
+    private void updateThumb() {
+        float trackWidth = SizeToken.SCROLLBAR_W.value();
+        float trackX = bounds().right() - trackWidth - SCROLLBAR_PAD;
+        float trackY = bounds().y() + BORDER;
+        float trackHeight = bounds().height() - BORDER * Border.THICK.value();
         float content = totalHeight();
-        if (content <= 0f) {
+        if (content <= 0f || trackHeight <= 0f) {
+            thumb.set(trackX, trackY, trackWidth, 0f);
             return;
         }
         float thumbHeight = Math.max(SizeToken.SCROLLBAR_MIN_THUMB.value(),
-                height * (height / Math.max(height, content)));
-        float maxScroll = Math.max(Border.HAIRLINE.value(), content - height);
-        float offset = (height - thumbHeight) * (scroll / maxScroll);
-        fill(ctx, ColorRole.SCROLL_THUMB, x, y + offset, trackWidth, thumbHeight);
+                trackHeight * (trackHeight / Math.max(trackHeight, content)));
+        float maxScroll = Math.max(Border.HAIRLINE.value(), content - trackHeight);
+        float offset = (trackHeight - thumbHeight) * (scroll / maxScroll);
+        thumb.set(trackX, trackY + offset, trackWidth, thumbHeight);
+    }
+
+    private void scrollThumbTo(float thumbTop) {
+        updateThumb();
+        float trackY = bounds().y() + BORDER;
+        float trackHeight = bounds().height() - BORDER * Border.THICK.value();
+        float content = totalHeight();
+        float maxScroll = Math.max(Border.HAIRLINE.value(), content - trackHeight);
+        float travel = Math.max(Border.HAIRLINE.value(), trackHeight - thumb.height());
+        float ratio = Math.max(0f, Math.min(1f, (thumbTop - trackY) / travel));
+        setScroll(ratio * maxScroll);
     }
 
     private void rebuild() {

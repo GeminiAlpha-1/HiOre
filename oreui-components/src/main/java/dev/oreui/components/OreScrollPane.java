@@ -46,12 +46,13 @@ public final class OreScrollPane extends OreWidget {
             contentEngine.setRoot(content.layoutNode());
             contentEngineReady = true;
         }
-        if (Float.isNaN(content.style().height())) {
-            float natural = contentEngine.measureHeight(Math.max(1f, bounds().width()));
-            if (natural > 0f && content.style().minHeight() != natural) {
-                content.style().minHeight(natural);
-                markDirty();
-            }
+        float target = content.style().height();
+        if (Float.isNaN(target)) {
+            target = contentEngine.measureHeight(Math.max(1f, bounds().width()));
+        }
+        if (target > 0f && content.style().minHeight() != target) {
+            content.style().minHeight(target);
+            markDirty();
         }
     }
 
@@ -66,6 +67,17 @@ public final class OreScrollPane extends OreWidget {
     @Override
     public boolean isFocusable() {
         return true;
+    }
+
+    @Override
+    public OreWidget hitTest(float x, float y) {
+        // The content spans the full width and would otherwise swallow clicks on the track, so a
+        // press on the scrollbar column must resolve to the scroll pane itself for thumb dragging.
+        if (scrollbarVisible() && contains(x, y)
+                && x >= bounds().right() - SCROLLBAR_TRACK_W - Border.HAIRLINE.value()) {
+            return this;
+        }
+        return super.hitTest(x, y);
     }
 
     public void scrollBy(float delta) {
@@ -107,7 +119,7 @@ public final class OreScrollPane extends OreWidget {
         if (thumb.contains(x, y)) {
             draggingThumb = true;
             dragOffset = y - thumb.y();
-        } else if (scrollbarVisible() && x >= bounds().right() - SCROLLBAR_TRACK_W) {
+        } else if (scrollbarVisible() && x >= bounds().right() - SCROLLBAR_TRACK_W - Border.HAIRLINE.value()) {
             scrollThumbTo(y - thumb.height() * 0.5f);
             draggingThumb = true;
             dragOffset = thumb.height() * 0.5f;

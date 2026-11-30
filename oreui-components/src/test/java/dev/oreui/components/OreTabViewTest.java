@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -92,6 +93,58 @@ class OreTabViewTest {
         assertEquals(1, view.selected());
         assertTrue(view.tabStrip().keyPressed(KeyCodes.UP, 0));
         assertEquals(0, view.selected());
+    }
+
+    @Test
+    void tabStripKeepsItsHeightAndPrecedesContent() {
+        ComponentContext context = TestFixtures.context();
+        OreTabView view = view(context, OreTabs.TabPlacement.TOP);
+        view.addPage(TestFixtures.text("One"), page(context, "One"));
+        view.addPage(TestFixtures.text("Two"), page(context, "Two"));
+        ComponentTree tree = new ComponentTree(view);
+        layout(tree, 390f, 150f);
+        layout(tree, 390f, 150f);
+
+        OreTabs tabs = view.tabStrip();
+        assertEquals(24f, tabs.bounds().height(), 0.5f);
+        assertTrue(tabs.bounds().bottom() <= view.content().bounds().y() + 0.5f);
+    }
+
+    @Test
+    void verticalTabStripKeepsItsWidthAndPrecedesContent() {
+        ComponentContext context = TestFixtures.context();
+        OreTabView view = view(context, OreTabs.TabPlacement.LEFT);
+        view.addPage(TestFixtures.text("One"), page(context, "One"));
+        ComponentTree tree = new ComponentTree(view);
+        layout(tree, 390f, 150f);
+        layout(tree, 390f, 150f);
+
+        OreTabs tabs = view.tabStrip();
+        assertEquals(140f, tabs.bounds().width(), 0.5f);
+        assertTrue(tabs.bounds().right() <= view.content().bounds().x() + 0.5f);
+    }
+
+    @Test
+    void closeableIconTabsWithAddButtonRenderWithoutQuarantine() {
+        ComponentContext context = TestFixtures.context();
+        OreTabView view = new OreTabView(context, OreTabs.TabPlacement.TOP);
+        view.style().width(390f).height(150f);
+        view.setMetrics(OreTabs.TabMetrics.fixed(120, 24));
+        view.addPage(new OreTabs.Tab(TestFixtures.text("One"), OreIcons.SEARCH, false),
+                page(context, "One"));
+        view.addPage(new OreTabs.Tab(TestFixtures.text("Two"), OreIcons.DOT, false),
+                page(context, "Two"));
+        view.setCloseable(true);
+        view.setAddButtonVisible(true);
+        ComponentTree tree = new ComponentTree(view);
+        layout(tree, 390f, 150f);
+
+        TestRenderContext ctx = new TestRenderContext();
+        tree.renderBackground(ctx);
+        tree.renderForeground(ctx);
+
+        assertFalse(view.tabStrip().isQuarantined(),
+                () -> "tab strip quarantined: " + view.tabStrip().failure());
     }
 
     @Test
