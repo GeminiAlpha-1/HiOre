@@ -45,4 +45,36 @@ class ComponentTreeTest {
 
         assertTrue(root.layoutNode().isDirty());
     }
+
+    @Test
+    void pointerMoveReachesHoveredWidgetWithoutCapture() {
+        ComponentContext context = TestFixtures.context();
+        OreSurface root = new OreSurface(context, SurfaceVariant.PANEL);
+        TestFixtures.fillSurface(context, root, 200, 200);
+        MoveProbe probe = new MoveProbe(context);
+        probe.style().width(60f).height(40f);
+        root.addChild(probe);
+        ComponentTree tree = new ComponentTree(root);
+        tree.layout(new Rect2f(0f, 0f, 200f, 200f));
+
+        Rect2f bounds = probe.bounds();
+        tree.dispatch(new InputEvent(IInputEvent.Kind.POINTER_MOVE,
+                bounds.x() + 5f, bounds.y() + 5f, 0, 0, '\0'));
+
+        assertTrue(probe.moved);
+    }
+
+    private static final class MoveProbe extends OreWidget {
+        private boolean moved;
+
+        private MoveProbe(ComponentContext context) {
+            super(context);
+        }
+
+        @Override
+        public boolean pointerMove(float x, float y) {
+            moved = true;
+            return false;
+        }
+    }
 }

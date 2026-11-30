@@ -77,6 +77,59 @@ class WidgetFaultIsolationTest {
         assertFalse(probe.clicked);
     }
 
+    @Test
+    void focusabilityFailureQuarantinesOnlyFailingWidget() {
+        ComponentContext context = TestFixtures.context();
+        FaultyWidget faulty = new FaultyWidget(context, FaultPhase.IS_FOCUSABLE);
+        ProbeWidget probe = new ProbeWidget(context);
+        ComponentTree tree = tree(faulty, probe);
+
+        assertTrue(faulty.isQuarantined());
+        assertEquals("isFocusable", faulty.failure().phase());
+        assertEquals(1, tree.failures().size());
+
+        Rect2f bounds = probe.bounds();
+        assertTrue(tree.dispatch(new InputEvent(IInputEvent.Kind.POINTER_DOWN,
+                bounds.x() + 1f, bounds.y() + 1f, 0, 0, 0)));
+        assertTrue(probe.clicked);
+    }
+
+    @Test
+    void hoverFailureIsIsolatedAndSiblingsStillHover() {
+        ComponentContext context = TestFixtures.context();
+        FaultyWidget faulty = new FaultyWidget(context, FaultPhase.HOVER);
+        ProbeWidget probe = new ProbeWidget(context);
+        ComponentTree tree = tree(faulty, probe);
+        Rect2f faultyBounds = faulty.bounds();
+
+        tree.dispatch(new InputEvent(IInputEvent.Kind.POINTER_MOVE,
+                faultyBounds.x() + 1f, faultyBounds.y() + 1f, 0, 0, 0));
+
+        assertTrue(faulty.isQuarantined());
+        assertEquals("setHovered", faulty.failure().phase());
+
+        Rect2f probeBounds = probe.bounds();
+        tree.dispatch(new InputEvent(IInputEvent.Kind.POINTER_MOVE,
+                probeBounds.x() + 1f, probeBounds.y() + 1f, 0, 0, 0));
+        assertTrue(probe.hovered);
+    }
+
+    @Test
+    void focusSetterFailureQuarantinesOnlyFailingWidget() {
+        ComponentContext context = TestFixtures.context();
+        FaultyWidget faulty = new FaultyWidget(context, FaultPhase.FOCUS);
+        ProbeWidget probe = new ProbeWidget(context);
+        ComponentTree tree = tree(faulty, probe);
+
+        assertTrue(faulty.isQuarantined());
+        assertEquals("setFocused", faulty.failure().phase());
+
+        Rect2f bounds = probe.bounds();
+        assertTrue(tree.dispatch(new InputEvent(IInputEvent.Kind.POINTER_DOWN,
+                bounds.x() + 1f, bounds.y() + 1f, 0, 0, 0)));
+        assertTrue(probe.clicked);
+    }
+
     private static ComponentTree tree(FaultyWidget faulty, ProbeWidget probe) {
         OreSurface root = new OreSurface(faulty.context, SurfaceVariant.PANEL);
         root.style().width(240f).height(180f);
@@ -91,7 +144,10 @@ class WidgetFaultIsolationTest {
         UPDATE,
         RENDER,
         INPUT,
-        HIT_TEST
+        HIT_TEST,
+        IS_FOCUSABLE,
+        HOVER,
+        FOCUS
     }
 
     private static final class FaultyWidget extends OreWidget {
@@ -132,16 +188,44 @@ class WidgetFaultIsolationTest {
             }
             return true;
         }
+
+        @Override
+        public boolean isFocusable() {
+            if (phase == FaultPhase.IS_FOCUSABLE) {
+                throw new IllegalStateException("isFocusable failure");
+            }
+            return phase == FaultPhase.FOCUS;
+        }
+
+        @Override
+        public void setHovered(boolean hovered) {
+            if (phase == FaultPhase.HOVER) {
+                throw new IllegalStateException("setHovered failure");
+            }
+        }
+
+        @Override
+        public void setFocused(boolean focused) {
+            if (phase == FaultPhase.FOCUS) {
+                throw new IllegalStateException("setFocused failure");
+            }
+        }
     }
 
     private static final class ProbeWidget extends OreWidget {
         private boolean updated;
         private boolean rendered;
         private boolean clicked;
+        private boolean hovered;
 
         private ProbeWidget(ComponentContext context) {
             super(context);
             style().width(40f).height(20f);
+        }
+
+        @Override
+        public void setHovered(boolean hovered) {
+            this.hovered = hovered;
         }
 
         @Override

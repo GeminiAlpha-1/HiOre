@@ -29,6 +29,7 @@ public final class OreUIGalleryClient implements ClientModInitializer {
     private static final boolean SCENE = Boolean.parseBoolean(System.getProperty("orui.scene", "false"));
     private static final boolean RESIZE_TEST = Boolean.parseBoolean(System.getProperty("orui.resizeTest", "false"));
     private static final boolean PAGES = Boolean.parseBoolean(System.getProperty("orui.pages", "false"));
+    private static final boolean DUAL_HOST = Boolean.parseBoolean(System.getProperty("orui.dualHost", "false"));
 
     private int ticks;
     private int stopAt = -1;
@@ -38,6 +39,7 @@ public final class OreUIGalleryClient implements ClientModInitializer {
     private boolean galleryOpened;
     private boolean showcaseKeyDown;
     private int resizeStep;
+    private int dualStep;
     private int pageShot;
     private int pagesNextTick = -1;
 
@@ -68,7 +70,7 @@ public final class OreUIGalleryClient implements ClientModInitializer {
                         LOG.info("[oreui] gallery screen opened{}", V2 ? " (v2)" : "");
                     }
                     captureAt = ticks + 100;
-                    stopAt = PAGES ? -1 : captureAt + 20;
+                    stopAt = PAGES || DUAL_HOST || RESIZE_TEST ? -1 : captureAt + 20;
                 } else {
                     client.gui.setScreen(SCENE ? new OreSceneDemoScreen() : new OreComponentShowcaseScreen());
                     LOG.info("[oreui] {} screen opened at title", SCENE ? "scene demo" : "showcase");
@@ -114,7 +116,9 @@ public final class OreUIGalleryClient implements ClientModInitializer {
                     pagesNextTick = ticks + 40;
                 }
             }
-            if (RESIZE_TEST && client.gui.screen() instanceof OreComponentShowcaseScreen) {
+            if (RESIZE_TEST && (client.gui.screen() instanceof OreComponentShowcaseScreen
+                    || client.gui.screen() instanceof OreSceneDemoScreen
+                    || (resizeStep >= 8 && client.gui.screen() instanceof TitleScreen))) {
                 if (resizeStep == 0 && ticks >= 60) {
                     resizeStep = 1;
                     LOG.info("[oreui] resize test maximize");
@@ -146,7 +150,32 @@ public final class OreUIGalleryClient implements ClientModInitializer {
                 } else if (resizeStep == 7 && ticks >= 560) {
                     resizeStep = 8;
                     logWindow(client, "tiny");
-                    LOG.info("[oreui] resize test done; stopping");
+                    LOG.info("[oreui] resize test closing screen to exercise remove rebind");
+                    client.gui.setScreen(new TitleScreen());
+                } else if (resizeStep == 8 && ticks >= 620) {
+                    resizeStep = 9;
+                    LOG.info("[oreui] resize test reopen scene demo after close");
+                    client.gui.setScreen(new OreSceneDemoScreen());
+                } else if (resizeStep == 9 && ticks >= 700) {
+                    resizeStep = 10;
+                    LOG.info("[oreui] resize test resize/close/reopen done; stopping");
+                    client.stop();
+                }
+            }
+            if (DUAL_HOST && client.gui.screen() instanceof OreSceneDemoScreen) {
+                if (dualStep == 0 && ticks >= 80) {
+                    dualStep = 1;
+                    LOG.info("[oreui] dual host: open second scene screen");
+                    client.gui.setScreen(new OreSceneDemoScreen());
+                } else if (dualStep == 1 && ticks >= 140) {
+                    dualStep = 2;
+                    grab(client, "oreui-dualhost-second");
+                    LOG.info("[oreui] dual host: reopen scene screen");
+                    client.gui.setScreen(new OreSceneDemoScreen());
+                } else if (dualStep == 2 && ticks >= 220) {
+                    dualStep = 3;
+                    grab(client, "oreui-dualhost-reopen");
+                    LOG.info("[oreui] dual host smoke done; stopping");
                     client.stop();
                 }
             }

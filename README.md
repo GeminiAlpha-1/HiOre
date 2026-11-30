@@ -1,6 +1,6 @@
 # HiOre (OreUI for Fabric)
 
-Bedrock OreUI-style UI library for **Minecraft Java Edition 26.2** on Fabric. Client-only, pre-release.
+Bedrock OreUI-style UI library for **Minecraft Java Edition 26.2** on Fabric. Client-only.
 
 ## Features
 
@@ -58,7 +58,6 @@ dependencies {
 
 Non-Loom builds can use `implementation` for compile-time access and must place the adapter jar on the mod classpath at runtime. `./gradlew publishToMavenLocal` publishes all five artifacts.
 
-> **Integration status (pre-release):** the public API and artifacts are usable for development, but `OreUiHost` window-resize/tick rebinding and the fixed update delta are still open (`PLAN.md` R17), and Maven jars do not yet embed LICENSE/NOTICE or POM license metadata (`PLAN.md` R19). Do not treat `0.1.0-phase1` as a stable third-party release until those are closed.
 
 Declare a scene and mount it onto any screen (one call, centred, input included):
 
@@ -75,7 +74,7 @@ protected void init() {
 }
 ```
 
-> Mount once per screen. If `init()` can run again after a window resize, keep the returned `OreUiHost` and call `unmount()` before mounting a new one; the host tick is not auto-rebound yet (`PLAN.md` R17).
+> Mount once per screen: repeated calls on the same screen reuse the existing host. Both the tick and the remove hook rebind automatically after a window resize. Call `unmount()` explicitly only when you need early or deterministic teardown.
 
 `SceneBuilder` exposes all 29 widgets, token-based sizing and inline callbacks; `OreScene` / `OreCanvas` remain the minimal compile-time facade for third parties that cannot reference the adapter. Business drawing beyond the stock widgets goes through `OreCustomRender` on `OreSurface` — never through `IRenderContext`.
 
@@ -99,13 +98,14 @@ Requires JDK 25. The Gradle 9.8.2 wrapper is included.
 | `oreui-core` | 57 |
 | `oreui-layout` | 38 (includes layout budgets, intrinsic height and min-height shrink guards) |
 | `oreui-theme` | 19 |
-| `oreui-components` | 123 |
-| `oreui-adapter-262` | 15 |
+| `oreui-components` | 129 |
+| `oreui-adapter-262` | 23 |
 | root (`ArchUnit`) | 27 |
 | `oreui-testmod` | 1 |
+| **Total** | **294** |
 
 ## License and disclaimer
 
-LGPL-3.0-only. See [LICENSE](LICENSE). Vendored taffy code remains under its original MIT license (see `oreui-layout/TAFFY_LICENSE.txt`). Bundled fonts are noted in [NOTICE](NOTICE). Downstream publishers must include LICENSE and NOTICE in their artifacts; automatic inclusion in this project's Maven jars is not yet implemented (`PLAN.md` R19).
+LGPL-3.0-only. See [LICENSE](LICENSE). Vendored taffy code remains under its original MIT license (see `oreui-layout/TAFFY_LICENSE.txt`). Bundled fonts are noted in [NOTICE](NOTICE). Downstream publishers must include LICENSE and NOTICE in their artifacts; this project's Maven jars already embed both and declare the license in the POM.
 
 This project is not affiliated with, endorsed by, or sponsored by Mojang Studios or Microsoft. Minecraft is a trademark of Mojang Studios. Release artifacts do not bundle Bedrock Edition assets. Local/self-use builds may reference local game resources for visual comparison; any extracted assets must be excluded from published artifacts and replaced before distribution. Release visuals are original or used under a permissive license.

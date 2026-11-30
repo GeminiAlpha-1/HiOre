@@ -1,7 +1,9 @@
 package dev.oreui.components;
 
+import dev.oreui.components.platform.IInputEvent;
 import dev.oreui.components.platform.IRenderContext;
 import dev.oreui.components.platform.IText;
+import dev.oreui.components.platform.InputEvent;
 import dev.oreui.core.geom.Rect2f;
 import dev.oreui.theme.ColorRole;
 import dev.oreui.theme.SizeToken;
@@ -13,6 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -105,6 +108,60 @@ class OreTabsInteractionTest {
                 () -> "vertical tab label was truncated to an ellipsis: " + texts);
     }
 
+    @Test
+    void pointerMoveUpdatesHoveredTabWithoutCapture() {
+        ComponentContext context = TestFixtures.context();
+        OreTabView view = horizontalView(context, 3);
+        ComponentTree tree = new ComponentTree(view);
+        layout(tree);
+        OreTabs tabs = view.tabStrip();
+        float x = tabCenterX(tabs, 1, 3);
+        float y = tabs.bounds().y() + tabs.bounds().height() * 0.5f;
+
+        tree.dispatch(new InputEvent(IInputEvent.Kind.POINTER_MOVE, x, y, 0, 0, '\0'));
+
+        assertEquals(1, tabs.hoveredTab());
+    }
+
+    @Test
+    void selectingAnotherTabDoesNotLeaveStaleHoverFill() {
+        ComponentContext context = TestFixtures.context();
+        OreTabView view = horizontalView(context, 3);
+        ComponentTree tree = new ComponentTree(view);
+        layout(tree);
+        OreTabs tabs = view.tabStrip();
+        float y = tabs.bounds().y() + tabs.bounds().height() * 0.5f;
+
+        tree.dispatch(new InputEvent(IInputEvent.Kind.POINTER_MOVE,
+                tabCenterX(tabs, 0, 3), y, 0, 0, '\0'));
+        assertEquals(0, tabs.hoveredTab());
+        assertTrue(tabs.pointerDown(tabCenterX(tabs, 1, 3), y));
+        assertEquals(1, tabs.selected());
+        assertEquals(1, tabs.hoveredTab());
+
+        FillCapture capture = new FillCapture();
+        tabs.renderBackground(capture);
+        int hoverColor = context.theme().color(ColorRole.SURFACE_RAISED_HOVER);
+        float tab0Start = tabs.bounds().x();
+        float tab0Right = tab0Start + tabs.bounds().width() / 3f;
+        assertFalse(capture.hasFill(hoverColor, tab0Start, tab0Right),
+                "inactive tab kept the previous hover fill after switching");
+    }
+
+    private static OreTabView horizontalView(ComponentContext context, int pages) {
+        OreTabView view = new OreTabView(context, OreTabs.TabPlacement.TOP);
+        view.style().width(320f).height(200f);
+        for (int i = 0; i < pages; i++) {
+            view.addPage(TestFixtures.text("Tab " + i), page(context, "P" + i));
+        }
+        return view;
+    }
+
+    private static float tabCenterX(OreTabs tabs, int index, int count) {
+        Rect2f b = tabs.bounds();
+        return b.x() + (index + 0.5f) * b.width() / count;
+    }
+
     private static OreTabView verticalView(ComponentContext context, int pages) {
         OreTabView view = new OreTabView(context, OreTabs.TabPlacement.LEFT);
         view.style().width(320f).height(200f);
@@ -156,6 +213,69 @@ class OreTabsInteractionTest {
         @Override
         public void submitText(IText text, float x, float y, TypeRole role, ColorRole color) {
             texts.add(text.key());
+        }
+
+        @Override
+        public void pushClip(Rect2f rect) {
+        }
+
+        @Override
+        public void popClip() {
+        }
+
+        @Override
+        public void pushTransform(float translateX, float translateY, float scale) {
+        }
+
+        @Override
+        public void popTransform() {
+        }
+
+        @Override
+        public void pushOpacity(float alpha) {
+        }
+
+        @Override
+        public void popOpacity() {
+        }
+    }
+
+    private static final class FillCapture implements IRenderContext {
+        private final List<Rect2f> rects = new ArrayList<>();
+        private final List<Integer> colors = new ArrayList<>();
+
+        private boolean hasFill(int argb, float fromX, float toX) {
+            for (int i = 0; i < rects.size(); i++) {
+                if (colors.get(i) == argb) {
+                    Rect2f rect = rects.get(i);
+                    if (rect.x() >= fromX - 0.5f && rect.x() < toX - 0.5f) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        @Override
+        public void begin() {
+        }
+
+        @Override
+        public void end() {
+        }
+
+        @Override
+        public void submitPixelRect(Rect2f rect, int argb) {
+            rects.add(new Rect2f(rect.x(), rect.y(), rect.width(), rect.height()));
+            colors.add(argb);
+        }
+
+        @Override
+        public void submitSdfRect(Rect2f rect, int argb, float radius, float border) {
+        }
+
+        @Override
+        public void submitText(IText text, float x, float y, TypeRole role, ColorRole color) {
         }
 
         @Override

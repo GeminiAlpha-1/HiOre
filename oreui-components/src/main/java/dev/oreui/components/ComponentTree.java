@@ -69,9 +69,9 @@ public final class ComponentTree {
             focused = null;
         }
         if (!focusables.contains(focused)) {
-            focused = focusables.isEmpty() ? null : focusables.get(0);
-            if (focused != null) {
-                focused.setFocused(true);
+            focused = null;
+            if (!focusables.isEmpty()) {
+                setFocused(focusables.get(0));
             }
         }
     }
@@ -159,7 +159,14 @@ public final class ComponentTree {
                     return false;
                 }
                 updateHover(target);
-                if (target.isFocusable()) {
+                boolean focusable;
+                try {
+                    focusable = target.isFocusable();
+                } catch (Throwable throwable) {
+                    target.quarantine("isFocusable", throwable);
+                    return false;
+                }
+                if (focusable) {
                     setFocused(target);
                 }
                 boolean capture;
@@ -184,7 +191,15 @@ public final class ComponentTree {
                         return false;
                     }
                 }
-                updateHover(root.hitTest(event.x(), event.y()));
+                OreWidget target = root.hitTest(event.x(), event.y());
+                updateHover(target);
+                if (target != null) {
+                    try {
+                        target.pointerMove(event.x(), event.y());
+                    } catch (Throwable throwable) {
+                        target.quarantine("pointerMove", throwable);
+                    }
+                }
                 return false;
             }
             case POINTER_UP -> {
@@ -260,15 +275,27 @@ public final class ComponentTree {
     }
 
     private void updateHover(OreWidget target) {
+        if (target != null && target.isQuarantined()) {
+            target = null;
+        }
         if (hovered == target) {
             return;
         }
-        if (hovered != null) {
-            hovered.setHovered(false);
-        }
+        OreWidget previous = hovered;
         hovered = target;
+        if (previous != null && !previous.isQuarantined()) {
+            try {
+                previous.setHovered(false);
+            } catch (Throwable throwable) {
+                previous.quarantine("setHovered", throwable);
+            }
+        }
         if (hovered != null) {
-            hovered.setHovered(true);
+            try {
+                hovered.setHovered(true);
+            } catch (Throwable throwable) {
+                hovered.quarantine("setHovered", throwable);
+            }
         }
     }
 
@@ -349,12 +376,21 @@ public final class ComponentTree {
         if (focused == target) {
             return;
         }
-        if (focused != null) {
-            focused.setFocused(false);
-        }
+        OreWidget previous = focused;
         focused = target;
+        if (previous != null && !previous.isQuarantined()) {
+            try {
+                previous.setFocused(false);
+            } catch (Throwable throwable) {
+                previous.quarantine("setFocused", throwable);
+            }
+        }
         if (focused != null) {
-            focused.setFocused(true);
+            try {
+                focused.setFocused(true);
+            } catch (Throwable throwable) {
+                focused.quarantine("setFocused", throwable);
+            }
         }
     }
 
@@ -367,11 +403,20 @@ public final class ComponentTree {
         if (widget.isQuarantined()) {
             return;
         }
-        if (widget.isFocusable()) {
-            focusables.add(widget);
+        try {
+            if (widget.isFocusable()) {
+                focusables.add(widget);
+            }
+        } catch (Throwable throwable) {
+            widget.quarantine("isFocusable", throwable);
+            return;
         }
-        for (OreWidget child : widget.children()) {
-            collect(child);
+        try {
+            for (OreWidget child : widget.children()) {
+                collect(child);
+            }
+        } catch (Throwable throwable) {
+            widget.quarantine("children", throwable);
         }
     }
 
@@ -379,8 +424,15 @@ public final class ComponentTree {
         if (widget.failure() != null) {
             failures.add(widget.failure());
         }
-        for (OreWidget child : widget.children()) {
-            collectFailures(child, failures);
+        try {
+            for (OreWidget child : widget.children()) {
+                collectFailures(child, failures);
+            }
+        } catch (Throwable throwable) {
+            if (widget.failure() == null) {
+                widget.quarantine("children", throwable);
+                failures.add(widget.failure());
+            }
         }
     }
 }

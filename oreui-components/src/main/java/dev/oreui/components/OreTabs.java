@@ -190,6 +190,8 @@ public final class OreTabs extends OreInteractive {
             return;
         }
         tabs.remove(index);
+        hoveredTab = -1;
+        addHover = false;
         if (tabs.isEmpty()) {
             selected = 0;
         } else if (selected >= tabs.size()) {
@@ -204,6 +206,8 @@ public final class OreTabs extends OreInteractive {
             return;
         }
         selected = index;
+        hoveredTab = -1;
+        addHover = false;
         markDirty();
         if (onSelect != null) {
             onSelect.accept(index);
@@ -421,6 +425,15 @@ public final class OreTabs extends OreInteractive {
     }
 
     @Override
+    public void setHovered(boolean hovered) {
+        super.setHovered(hovered);
+        if (!hovered) {
+            hoveredTab = -1;
+            addHover = false;
+        }
+    }
+
+    @Override
     public boolean pointerMove(float x, float y) {
         hoveredTab = indexAt(x, y);
         addHover = isAddHovered(x, y);
@@ -433,6 +446,7 @@ public final class OreTabs extends OreInteractive {
             return false;
         }
         if (addButtonVisible && isAddHovered(x, y)) {
+            addHover = true;
             if (onAdd != null) {
                 onAdd.run();
             }
@@ -440,8 +454,10 @@ public final class OreTabs extends OreInteractive {
         }
         int index = indexAt(x, y);
         if (index < 0) {
+            hoveredTab = -1;
             return false;
         }
+        hoveredTab = index;
         if (tabs.get(index).closeable() && overClose(x, y, index)) {
             if (onClose != null) {
                 onClose.accept(index);
@@ -449,6 +465,7 @@ public final class OreTabs extends OreInteractive {
             return true;
         }
         select(index);
+        hoveredTab = index;
         return true;
     }
 

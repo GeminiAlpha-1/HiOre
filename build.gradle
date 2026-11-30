@@ -59,6 +59,12 @@ subprojects {
     def publishable = ['oreui-core', 'oreui-layout', 'oreui-theme', 'oreui-components', 'oreui-adapter-262']
     if (publishable.contains(project.name)) {
         apply plugin: 'maven-publish'
+
+        tasks.withType(Jar).configureEach {
+            from(rootProject.file('LICENSE'))
+            from(rootProject.file('NOTICE'))
+        }
+
         publishing {
             publications {
                 mavenJava(MavenPublication) {
@@ -67,6 +73,13 @@ subprojects {
                     pom {
                         name = project.name
                         description = 'OreUI-style UI library for Minecraft Java 26.2 (Fabric)'
+                        licenses {
+                            license {
+                                name = 'GNU Lesser General Public License v3.0 only'
+                                url = 'https://www.gnu.org/licenses/lgpl-3.0.txt'
+                                distribution = 'repo'
+                            }
+                        }
                     }
                 }
             }
@@ -118,3 +131,91 @@ tasks.register('verifyDocs') {
 }
 
 check.dependsOn verifyDocs
+def publishableProjects = [':oreui-core', ':oreui-layout', ':oreui-theme', ':oreui-components', ':oreui-adapter-262']
+
+tasks.register('verifyPublishMetadata') {
+    group = 'verification'
+    description = 'Asserts publishable archives carry LICENSE/NOTICE and the POM declares LGPL-3.0-only.'
+    dependsOn publishableProjects.collect { "${it}:assemble" }
+    dependsOn publishableProjects.collect { "${it}:generatePomFileForMavenJavaPublication" }
+    doLast {
+        def violations = []
+        publishableProjects.each { path ->
+            def sub = project(path)
+            def archiveTasks = ['jar', 'sourcesJar']
+            if (sub.tasks.findByName('remapJar') != null) {
+                archiveTasks << 'remapJar'
+            }
+            archiveTasks.each { name ->
+                def archive = sub.tasks.named(name).get().archiveFile.get().asFile
+                if (!archive.exists()) {
+                    violations << "${sub.name}:${name} was not produced"
+                    return
+                }
+                new java.util.zip.ZipFile(archive).withCloseable { zip ->
+                    ['LICENSE', 'NOTICE'].each { entry ->
+                        if (zip.getEntry(entry) == null) {
+                            violations << "${sub.name}:${name} missing ${entry}"
+                        }
+                    }
+                }
+            }
+            def pom = sub.layout.buildDirectory.file('publications/mavenJava/pom-default.xml').get().asFile
+            if (!pom.exists()) {
+                violations << "${sub.name}: POM was not generated"
+                return
+            }
+            def xml = pom.getText('UTF-8')
+            if (!xml.contains('<licenses>') || !xml.contains('GNU Lesser General Public License')
+                    || !xml.contains('lgpl-3.0.txt')) {
+                violations << "${sub.name}: POM missing license metadata"
+            }
+        }
+        if (!violations.isEmpty()) {
+            throw new GradleException("Publish metadata violations: ${violations}")
+        }
+        logger.lifecycle('verifyPublishMetadata: OK')
+    }
+}
+
+tasks.register('verifyPublishedMetadata') {
+    group = 'verification'
+    description = 'Asserts artifacts published to Maven local carry LICENSE/NOTICE and POM license metadata.'
+    dependsOn publishableProjects.collect { "${it}:publishToMavenLocal" }
+    doLast {
+        def repo = new File(System.getProperty('maven.repo.local',
+                new File(System.getProperty('user.home'), '.m2/repository').absolutePath))
+        def violations = []
+        publishableProjects.each { path ->
+            def artifactId = project(path).name
+            def base = new File(repo, "${rootProject.group.replace('.', '/')}/${artifactId}/${rootProject.version}")
+            def jar = new File(base, "${artifactId}-${rootProject.version}.jar")
+            def jarSources = new File(base, "${artifactId}-${rootProject.version}-sources.jar")
+            def pom = new File(base, "${artifactId}-${rootProject.version}.pom")
+            [jar, jarSources].each { archive ->
+                if (!archive.exists()) {
+                    violations << "${artifactId}: missing ${archive.name}"
+                    return
+                }
+                new java.util.zip.ZipFile(archive).withCloseable { zip ->
+                    ['LICENSE', 'NOTICE'].each { entry ->
+                        if (zip.getEntry(entry) == null) {
+                            violations << "${artifactId}:${archive.name} missing ${entry}"
+                        }
+                    }
+                }
+            }
+            if (!pom.exists()) {
+                violations << "${artifactId}: missing POM"
+            } else if (!pom.getText('UTF-8').contains('GNU Lesser General Public License')) {
+                violations << "${artifactId}: POM missing license metadata"
+            }
+        }
+        if (!violations.isEmpty()) {
+            throw new GradleException("Published metadata violations: ${violations}")
+        }
+        logger.lifecycle('verifyPublishedMetadata: OK')
+    }
+}
+
+check.dependsOn verifyPublishMetadata

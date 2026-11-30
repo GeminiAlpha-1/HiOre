@@ -54,6 +54,9 @@ loom {
             if (project.hasProperty('oruiResizeTest')) {
                 vmArg "-Dorui.resizeTest=${project.property('oruiResizeTest')}"
             }
+            if (project.hasProperty('oruiDualHost')) {
+                vmArg "-Dorui.dualHost=${project.property('oruiDualHost')}"
+            }
             if (project.hasProperty('oruiPages')) {
                 vmArg "-Dorui.pages=${project.property('oruiPages')}"
             }
@@ -65,6 +68,9 @@ loom {
             }
             if (System.getProperty('orui.pages') != null) {
                 vmArg "-Dorui.pages=${System.getProperty('orui.pages')}"
+            }
+            if (System.getProperty('orui.dualHost') != null) {
+                vmArg "-Dorui.dualHost=${System.getProperty('orui.dualHost')}"
             }
         }
     }
