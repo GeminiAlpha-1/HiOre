@@ -62,6 +62,7 @@ import dev.oreui.components.OreToggle;
 import dev.oreui.components.OreTooltip;
 import dev.oreui.components.OreVirtualList;
 import dev.oreui.components.OreWidget;
+import dev.oreui.components.WidgetFailure;
 import dev.oreui.components.Orientation;
 import dev.oreui.components.ProgressStyle;
 import dev.oreui.components.RowHeightPolicy;
@@ -129,6 +130,8 @@ public final class OreComponentShowcaseScreen extends Screen {
     private OreLabel pageLabel;
     private OreModal modal;
     private OreContextMenu contextMenu;
+    private OreDropdown dropdown;
+
     private OreToast toast;
     private OreItemGrid grid;
     private OreItemSlot slot;
@@ -136,6 +139,10 @@ public final class OreComponentShowcaseScreen extends Screen {
     private OreItemSlot outputSlot;
     private OreItemSlot ghostSlot;
     private OreEntityPreview preview;
+    private OrePanelFrame panel;
+    private boolean panelOpen;
+    private boolean loggedFailures;
+    private boolean popupsOpened;
     private float panelHeight;
     private int pageIndex;
 
@@ -200,6 +207,15 @@ public final class OreComponentShowcaseScreen extends Screen {
 
                         tree.renderBackground(ctx);
                         tree.renderForeground(ctx);
+                        if (Boolean.getBoolean("orui.dump") && !loggedFailures
+                                && !tree.failures().isEmpty()) {
+                            loggedFailures = true;
+                            for (WidgetFailure failure : tree.failures()) {
+                                LOG.info("[oreui] render failure {} {} {}",
+                                        failure.widget().getClass().getSimpleName(),
+                                        failure.phase(), failure.cause().toString());
+                            }
+                        }
                     }
                 }, event -> tree.dispatch(event), gameObjects);
         host.attach();
@@ -288,18 +304,46 @@ public final class OreComponentShowcaseScreen extends Screen {
                 (OreGuiScale.height() - panelHeight) * 0.5f, PANEL_W, panelHeight);
         tree.layout(viewport);
         tree.update(1f / 20f);
+        syncPanelOverlay();
+        if (Boolean.getBoolean("orui.popups") && !popupsOpened
+                && dropdown != null && contextMenu != null) {
+            popupsOpened = true;
+            dropdown.setOpen(true);
+            contextMenu.open(viewport.x() + 300f, viewport.y() + 190f);
+            LOG.info("[oreui] demo popups opened");
+        }
 
         if (!dumped && Boolean.getBoolean("orui.dump")) {
             dumped = true;
             dump(root, 0);
+            for (WidgetFailure failure : tree.failures()) {
+                LOG.info("[oreui] failure {} {} {}", failure.widget().getClass().getSimpleName(),
+                        failure.phase(), failure.cause().toString());
+            }
         }
-        if (toast != null) {
-            toast.show(3600f);
-        }
+
         Minecraft client = Minecraft.getInstance();
         if (preview != null && preview.entity() == null && client.player != null) {
             preview.setEntity(new Fabric26EntityHandle(client.player));
             LOG.info("[oreui] showcase entity bound");
+        }
+    }
+
+    private void syncPanelOverlay() {
+        if (panel == null) {
+            return;
+        }
+        boolean shouldOpen = pageIndex == 7 && tree.overlayManager() != null;
+        if (shouldOpen && !panelOpen) {
+            panel.setOverlayManager(tree.overlayManager());
+            panel.layoutNode().frame().set(viewport.x() + 24f, viewport.y() + 150f, 395f, 96f);
+            panel.syncFrames();
+            panel.open();
+            panelOpen = true;
+            LOG.info("[oreui] floating panel opened as POPUP overlay");
+        } else if (!shouldOpen && panelOpen) {
+            panel.close();
+            panelOpen = false;
         }
     }
 
@@ -497,6 +541,8 @@ public final class OreComponentShowcaseScreen extends Screen {
         dropdown.style().width(390f).height(20f);
         dropdown.select(0);
         dropdownRow.addChild(dropdown);
+        this.dropdown = dropdown;
+
         return page;
     }
 
@@ -614,12 +660,16 @@ public final class OreComponentShowcaseScreen extends Screen {
         preview = entityPreview;
         entityRow.addChild(entityPreview);
 
-        Box panelRow = card(context, page, "OrePanelFrame", "FLOATING，标题栏可拖动", 96f);
-        OrePanelFrame panel = new OrePanelFrame(context, new LiteralText("OrePanelFrame"));
+        Box panelRow = card(context, page, "OrePanelFrame", "FLOATING，以 overlay 打开，标题可拖动", 96f);
+        OreLabel panelHint = new OreLabel(context,
+                new LiteralText("面板在页面加载后以 Overlay(POPUP) 打开，可拖动标题栏"),
+                TypeRole.CAPTION, LabelOverflow.CLIP, 350);
+        panelHint.style().width(350f);
+        panelRow.addChild(panelHint);
+        panel = new OrePanelFrame(context, new LiteralText("OrePanelFrame"));
         panel.style().width(395f).height(96f);
         panel.setContent(new OreLabel(context, new LiteralText("标题栏可拖动，内容区自动跟随"),
                 TypeRole.CAPTION, LabelOverflow.CLIP, 300));
-        panelRow.addChild(panel);
         return page;
     }
 

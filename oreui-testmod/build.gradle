@@ -57,6 +57,9 @@ loom {
             if (project.hasProperty('oruiPages')) {
                 vmArg "-Dorui.pages=${project.property('oruiPages')}"
             }
+            if (project.hasProperty('oruiPopups')) {
+                vmArg "-Dorui.popups=${project.property('oruiPopups')}"
+            }
             if (System.getProperty('orui.smoke') != null) {
                 vmArg "-Dorui.smoke=${System.getProperty('orui.smoke')}"
             }
