@@ -5,7 +5,9 @@ import dev.oreui.core.geom.Insets;
 public final class LayoutStyle {
     public enum Direction {
         ROW,
-        COLUMN
+        ROW_REVERSE,
+        COLUMN,
+        COLUMN_REVERSE
     }
 
     public enum Align {

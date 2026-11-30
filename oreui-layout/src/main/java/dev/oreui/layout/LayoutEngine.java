@@ -157,8 +157,12 @@ public final class LayoutEngine {
 
     private TaffyStyle toTaffy(LayoutStyle source, boolean rootNode, float width, float height) {
         TaffyStyle style = new TaffyStyle();
-        style.flexDirection = source.direction() == LayoutStyle.Direction.COLUMN
-                ? FlexDirection.COLUMN : FlexDirection.ROW;
+        style.flexDirection = switch (source.direction()) {
+            case ROW -> FlexDirection.ROW;
+            case ROW_REVERSE -> FlexDirection.ROW_REVERSE;
+            case COLUMN -> FlexDirection.COLUMN;
+            case COLUMN_REVERSE -> FlexDirection.COLUMN_REVERSE;
+        };
         style.size = rootNode
                 ? TaffySize.of(TaffyDimension.length(width), TaffyDimension.length(height))
                 : TaffySize.of(dimension(source.width()), dimension(source.height()));
