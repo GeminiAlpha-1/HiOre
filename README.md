@@ -62,7 +62,7 @@ Non-Loom builds can use `implementation` for compile-time access and must place 
 
 ### Drop-in mod
 
-For drop-in installation, download `hiore-26.43.52+26.2.jar` from GitHub Releases and place it in `mods/`; it bundles the four pure-Java modules. The showcase mod uses its own commit-based name, `HiOreOfficialExample+<short-commit>-26.2.jar` (for example, `HiOreOfficialExample+5dc134f-26.2.jar`); it is self-contained (adapter plus modules) and demonstrates all controls.
+For drop-in installation, download `hiore-26.43.52+26.2.jar` from GitHub Releases and place it in `mods/`; it bundles the four pure-Java modules. The showcase mod uses its own commit-based name, `HiOreOfficialExample+<short-commit>-26.2.jar` (for example, `HiOreOfficialExample+86ab2a4-26.2.jar`); it is self-contained (adapter plus modules) and demonstrates all controls.
 
 Declare a scene and mount it onto any screen (one call, centred, input included):
 
