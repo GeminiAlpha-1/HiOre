@@ -43,6 +43,8 @@ No Yarn or Mojang mappings are used: 26.2 ships unobfuscated, so there is no `ma
 
 ## Using in another mod
 
+### Source / Maven
+
 `oreui-adapter-262` is the only runtime (Fabric mod) artifact; the four pure-Java modules are transitive API dependencies. In a Fabric Loom project use `modImplementation` for the adapter (use `modApi` if your own public API exposes OreUI types):
 
 ```groovy
@@ -52,12 +54,15 @@ repositories {
 }
 
 dependencies {
-    modImplementation "dev.oreui:oreui-adapter-262:0.1.0-phase1"
+    modImplementation "dev.oreui:oreui-adapter-262:26.43.51+26.2"
 }
 ```
 
 Non-Loom builds can use `implementation` for compile-time access and must place the adapter jar on the mod classpath at runtime. `./gradlew publishToMavenLocal` publishes all five artifacts.
 
+### Drop-in mod
+
+For drop-in installation, download `oreui-26.43.51+26.2.jar` from GitHub Releases and place it in `mods/`; it bundles the four pure-Java modules. The showcase mod `oreui-testmod-26.43.51+26.2.jar` is self-contained (adapter plus modules) and demonstrates all controls.
 
 Declare a scene and mount it onto any screen (one call, centred, input included):
 

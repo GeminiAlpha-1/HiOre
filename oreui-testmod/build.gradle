@@ -101,5 +101,34 @@ processResources {
     }
 }
 
+tasks.withType(Jar).configureEach {
+    from(rootProject.file('LICENSE'))
+    from(rootProject.file('NOTICE'))
+}
+
+def demoModules = [':oreui-adapter-262', ':oreui-core', ':oreui-layout', ':oreui-theme', ':oreui-components']
+
+tasks.register('demoJar', Jar) {
+    group = 'build'
+    description = 'Builds the self-contained OreUI showcase mod with adapter and pure-Java modules nested.'
+    archiveBaseName = 'oreui-testmod'
+    archiveClassifier = 'demo'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    dependsOn tasks.named('jar')
+    demoModules.each { dependsOn "${it}:jar" }
+    from({ zipTree(tasks.named('jar').get().archiveFile) }) {
+        exclude 'META-INF/MANIFEST.MF'
+        exclude 'META-INF/jars/**'
+        exclude 'LICENSE'
+        exclude 'NOTICE'
+    }
+    demoModules.each { path ->
+        from({ project(path).tasks.named('jar').get().archiveFile }) {
+            into 'META-INF/jars'
+        }
+    }
+}
+
+assemble.dependsOn demoJar
 
 check.dependsOn checkstyleClient

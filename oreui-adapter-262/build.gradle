@@ -19,3 +19,25 @@ processResources {
         expand 'version': project.version
     }
 }
+def pureModules = [':oreui-core', ':oreui-layout', ':oreui-theme', ':oreui-components']
+
+tasks.register('standaloneJar', Jar) {
+    group = 'build'
+    description = 'Builds a drop-in OreUI front mod with the pure-Java modules nested.'
+    archiveBaseName = rootProject.archives_base_name
+    archiveClassifier = 'standalone'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    dependsOn tasks.named('jar')
+    pureModules.each { dependsOn "${it}:jar" }
+    from({ zipTree(tasks.named('jar').get().archiveFile) }) {
+        exclude 'META-INF/MANIFEST.MF'
+        exclude 'META-INF/jars/**'
+    }
+    pureModules.each { path ->
+        from({ project(path).tasks.named('jar').get().archiveFile }) {
+            into 'META-INF/jars'
+        }
+    }
+}
+
+assemble.dependsOn standaloneJar
