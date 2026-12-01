@@ -32,6 +32,10 @@ tasks.register('standaloneJar', Jar) {
     from({ zipTree(tasks.named('jar').get().archiveFile) }) {
         exclude 'META-INF/MANIFEST.MF'
         exclude 'META-INF/jars/**'
+        exclude 'fabric.mod.json'
+    }
+    from(rootProject.file('hiore-adapter-262/src/standalone/fabric.mod.json')) {
+        expand 'version': project.version
     }
     pureModules.each { path ->
         from({ project(path).tasks.named('jar').get().archiveFile }) {
