@@ -20,7 +20,7 @@ jobs:
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
       - run: chmod +x gradlew
-      - run: ./gradlew --no-daemon --console=plain :hiore-adapter-262:standaloneJar :hiore-official-example:demoJar
+      - run: ./gradlew --no-daemon --console=plain :hiore-adapter-262:standaloneJar :hiore-official-example:jar
       - name: Collect release jars
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
@@ -28,7 +28,7 @@ jobs:
           MC_VERSION="${VERSION#*+}"
           mkdir -p dist
           cp "hiore-adapter-262/build/libs/hiore-${VERSION}-standalone.jar" "dist/hiore-${VERSION}.jar"
-          cp "hiore-official-example/build/libs/hiore-official-example-${VERSION}-demo.jar" \
+          cp "hiore-official-example/build/libs/hiore-official-example-${VERSION}.jar" \
             "dist/HiOreOfficialExample+${SHORT_SHA}-${MC_VERSION}.jar"
           ls -l dist
       - name: Publish GitHub Release
