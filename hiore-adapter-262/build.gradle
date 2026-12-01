@@ -23,7 +23,7 @@ def pureModules = [':hiore-core', ':hiore-layout', ':hiore-theme', ':hiore-compo
 
 tasks.register('standaloneJar', Jar) {
     group = 'build'
-    description = 'Builds a drop-in HiOre front mod with the pure-Java modules nested.'
+    description = 'Builds a drop-in HiOre front mod with the pure-Java modules flattened into the same jar.'
     archiveBaseName = rootProject.archives_base_name
     archiveClassifier = 'standalone'
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
@@ -32,16 +32,16 @@ tasks.register('standaloneJar', Jar) {
     from({ zipTree(tasks.named('jar').get().archiveFile) }) {
         exclude 'META-INF/MANIFEST.MF'
         exclude 'META-INF/jars/**'
-        exclude 'fabric.mod.json'
-    }
-    from(rootProject.file('hiore-adapter-262/src/standalone/fabric.mod.json')) {
-        expand 'version': project.version
     }
     pureModules.each { path ->
-        from({ project(path).tasks.named('jar').get().archiveFile }) {
-            into 'META-INF/jars'
+        from({ zipTree(project(path).tasks.named('jar').get().archiveFile) }) {
+            exclude 'META-INF/MANIFEST.MF'
+            exclude 'META-INF/jars/**'
+            exclude 'LICENSE'
+            exclude 'NOTICE'
         }
     }
 }
+
 
 assemble.dependsOn standaloneJar
