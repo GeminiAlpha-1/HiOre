@@ -21,6 +21,31 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - run: chmod +x gradlew
       - run: ./gradlew --no-daemon --console=plain :hiore-adapter-262:standaloneJar :hiore-official-example:jar
+      - name: Verify release jar structure
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          STANDALONE="hiore-adapter-262/build/libs/hiore-${VERSION}-standalone.jar"
+          EXAMPLE="hiore-official-example/build/libs/hiore-official-example-${VERSION}.jar"
+          STANDALONE_LIST="$(jar tf "$STANDALONE")"
+          EXAMPLE_LIST="$(jar tf "$EXAMPLE")"
+          for cls in \
+            dev/hiore/adapter262/Fabric26Pipelines.class \
+            dev/hiore/core/geom/Rect2f.class \
+            dev/hiore/components/platform/ITextSource.class; do
+            if ! printf '%s\n' "$STANDALONE_LIST" | grep -qx "$cls"; then
+              echo "::error::${cls} missing from standalone jar (pure modules are not flattened)"
+              exit 1
+            fi
+          done
+          if printf '%s\n' "$STANDALONE_LIST" | grep -q '^META-INF/jars/'; then
+            echo "::error::standalone jar uses nested META-INF/jars; Fabric does not load bare nested jars"
+            exit 1
+          fi
+          if printf '%s\n' "$EXAMPLE_LIST" | grep -q '^META-INF/jars/'; then
+            echo "::error::example jar must not bundle modules"
+            exit 1
+          fi
+          echo "Release jar structure OK"
       - name: Collect release jars
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
