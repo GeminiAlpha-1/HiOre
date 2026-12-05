@@ -9,10 +9,12 @@ import dev.hiore.components.IWidgetFactory;
 import dev.hiore.core.geom.Insets;
 import dev.hiore.layout.LayoutStyle;
 import dev.hiore.theme.OreTheme;
+import dev.hiore.theme.SizeToken;
 import dev.hiore.theme.Space;
 
 
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Declarative scene description: widgets are declared with tokens and instantiated against a
@@ -27,13 +29,24 @@ public final class SceneModel {
     private final Space gap;
     private final List<IWidgetFactory<? extends OreWidget>> entries;
 
+    /**
+     * Builds a scene directly without {@link SceneBuilder}, for advanced composition where the
+     * entries are already expressed as {@link IWidgetFactory} instances. Dimensions use tokens
+     * ({@link SizeToken}) to match the rest of the public API; {@link SceneBuilder#build()} remains
+     * the recommended path for the common case (P49).
+     */
+    public SceneModel(SizeToken width, SizeToken height, OreTheme theme, Space padding, Space gap,
+                      List<IWidgetFactory<? extends OreWidget>> entries) {
+        this(width.value(), height.value(), theme, padding, gap, entries);
+    }
+
     SceneModel(float width, float height, OreTheme theme, Space padding, Space gap,
                List<IWidgetFactory<? extends OreWidget>> entries) {
         this.width = width;
         this.height = height;
-        this.theme = theme;
-        this.padding = padding;
-        this.gap = gap;
+        this.theme = Objects.requireNonNull(theme, "theme");
+        this.padding = Objects.requireNonNull(padding, "padding");
+        this.gap = Objects.requireNonNull(gap, "gap");
         this.entries = List.copyOf(entries);
     }
 
