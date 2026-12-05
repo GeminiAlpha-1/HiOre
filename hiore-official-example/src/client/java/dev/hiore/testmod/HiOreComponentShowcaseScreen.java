@@ -79,6 +79,7 @@ import dev.hiore.components.platform.IGameObjectRenderer.IItemHandle;
 import dev.hiore.components.layout.ColumnSpec;
 import dev.hiore.components.layout.NavItem;
 import dev.hiore.components.layout.NavSpec;
+import dev.hiore.components.layout.OreLayoutGroup;
 import dev.hiore.components.layout.PageLayout;
 import dev.hiore.components.layout.SidebarItem;
 import dev.hiore.components.layout.SidebarSpec;
@@ -90,6 +91,7 @@ import dev.hiore.layout.LayoutStyle;
 import dev.hiore.theme.ButtonVariant;
 import dev.hiore.theme.OreTokens;
 import dev.hiore.theme.SizeToken;
+import dev.hiore.theme.Space;
 import dev.hiore.theme.TypeRole;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -120,7 +122,7 @@ public final class HiOreComponentShowcaseScreen extends Screen {
             "基础原子", "表单控件", "反馈与文本", "导航控件", "滚动与浮层入口",
             "复合容器", "游戏物品", "游戏实体与面板", "模态宿主",
             "标签页（水平）", "标签页（垂直）", "页面布局模板", "图标点阵", "3D 模型预览",
-            "P47 交互回调", "中文标题字体", "长表单整页滚动"
+            "P47 交互回调", "中文标题字体", "长表单整页滚动", "无绘制分组"
     };
     private static final int INITIAL_PAGE = Integer.getInteger("hiore.page", 0);
 
@@ -200,6 +202,7 @@ public final class HiOreComponentShowcaseScreen extends Screen {
         pages.add(buildInteractionCallbacks(context));
         pages.add(buildChineseTypography(context));
         pages.add(buildScrollableForm(context));
+        pages.add(buildBareGroups(context));
         stage.addChild(pages.get(0));
         updatePageLabel();
         if (INITIAL_PAGE > 0) {
@@ -912,6 +915,34 @@ public final class HiOreComponentShowcaseScreen extends Screen {
 
         page.addChild(hint(context, "整页填满 + 可滚动：滚到底部后点击最后几行控件应生效（P46 命中 + P47 回调）。"));
         page.addChild(scroll);
+        return page;
+    }
+
+    private Box buildBareGroups(ComponentContext context) {
+        Box page = newPage(context);
+        Box demo = card(context, page, "OreLayoutGroup / SceneBuilder.group()",
+                "一个底板内 3 组横向 label+slider，无每行内层边框", 96f);
+        demo.style().direction(LayoutStyle.Direction.COLUMN).alignItems(LayoutStyle.Align.START);
+
+        OreLayoutGroup stack = new OreLayoutGroup(context, LayoutStyle.Direction.COLUMN);
+        stack.gap(Space.MD);
+        for (int i = 1; i <= 3; i++) {
+            OreLayoutGroup row = new OreLayoutGroup(context, LayoutStyle.Direction.ROW);
+            row.gap(Space.MD);
+            row.addChild(label(context, "分组 " + i + "：", 140f, TypeRole.LABEL));
+            OreLabel value = label(context, "20%", 60f, TypeRole.LABEL);
+            OreSlider slider = new OreSlider(context, SliderMode.CONTINUOUS);
+            slider.style().width(180f);
+            slider.setValue(i * 0.2f);
+            slider.setOnChanged(v -> value.setText(new LiteralText(Math.round(v * 100f) + "%")));
+            row.addChild(slider);
+            row.addChild(value);
+            stack.addChild(row);
+        }
+        demo.addChild(stack);
+        page.addChild(hint(context,
+                "SceneBuilder 等价：group(LayoutStyle.Direction.ROW, Space.MD, "
+                        + "SceneBuilder.column().label(...).slider(...))"));
         return page;
     }
 

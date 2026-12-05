@@ -55,6 +55,7 @@ import dev.hiore.components.SlotStyle;
 import dev.hiore.components.SurfaceVariant;
 import dev.hiore.components.ToastSeverity;
 import dev.hiore.components.TooltipPlacement;
+import dev.hiore.components.layout.OreLayoutGroup;
 import dev.hiore.components.platform.IGameObjectRenderer.IItemHandle;
 import dev.hiore.components.platform.IModelPreviewHandle;
 import dev.hiore.components.platform.IText;
@@ -209,6 +210,25 @@ public final class SceneBuilder implements OreScene {
             inner.addTo(surface, ctx);
             return surface;
         });
+    }
+
+    /**
+     * Borderless layout-only group. Unlike {@link #row}/{@link #column} it wraps no {@code OreSurface},
+     * so children are laid out with {@code direction}/{@code gap} but no background or inner border
+     * (P48). Use it for flat form groups, e.g. {@code group(ROW, Space.MD, label().slider())}.
+     */
+    public SceneBuilder group(LayoutStyle.Direction direction, Space gap, SceneBuilder content) {
+        SceneModel inner = content.build();
+        return add(ctx -> {
+            OreLayoutGroup group = new OreLayoutGroup(ctx, direction);
+            group.gap(gap);
+            inner.addTo(group, ctx);
+            return group;
+        });
+    }
+
+    public SceneBuilder group(LayoutStyle.Direction direction, SceneBuilder content) {
+        return group(direction, Space.XS, content);
     }
 
     @Override
