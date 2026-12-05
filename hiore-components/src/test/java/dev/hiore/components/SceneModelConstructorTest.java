@@ -38,6 +38,20 @@ class SceneModelConstructorTest {
         assertNotNull(find(instance.root(), OreLabel.class));
     }
 
+    @Test
+    void wideSceneTokensSupport448And480() {
+        IWidgetFactory<OreLabel> factory = context ->
+                new OreLabel(context, new LiteralText("wide"), TypeRole.BODY,
+                        LabelOverflow.CLIP, 200);
+        SceneModel wide = new SceneModel(SizeToken.SCENE_WIDE, SizeToken.MODAL_W_MD,
+                OreTokens.DARK, Space.XS, Space.XXS, List.of(factory));
+        assertEquals(448f, wide.width(), 0.001f);
+
+        SceneModel extraWide = new SceneModel(SizeToken.SCENE_EXTRA_WIDE, SizeToken.MODAL_W_MD,
+                OreTokens.DARK, Space.XS, Space.XXS, List.of(factory));
+        assertEquals(480f, extraWide.width(), 0.001f);
+    }
+
     private static <T extends OreWidget> T find(OreWidget root, Class<T> type) {
         if (type.isInstance(root)) {
             return type.cast(root);

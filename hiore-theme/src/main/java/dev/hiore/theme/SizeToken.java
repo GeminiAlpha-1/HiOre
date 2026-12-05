@@ -35,6 +35,8 @@ public enum SizeToken {
     TOAST_MIN_HEIGHT(36),
     MODAL_W_SM(220),
     MODAL_W_MD(320),
+    SCENE_WIDE(448),
+    SCENE_EXTRA_WIDE(480),
     PANEL_TITLE_H(22),
     CHOICE_INNER(12),
 

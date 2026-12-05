@@ -46,9 +46,31 @@ public final class OreScrollPane extends OreWidget {
             contentEngine.setRoot(content.layoutNode());
             contentEngineReady = true;
         }
-        float target = content.style().height();
-        if (Float.isNaN(target)) {
-            target = contentEngine.measureHeight(Math.max(1f, bounds().width()));
+        float target;
+        float explicit = content.style().height();
+        if (!Float.isNaN(explicit)) {
+            // Explicit content height still gets locked via minHeight so a flex parent cannot
+            // shrink it (preserves fixed-height scroll content).
+            target = explicit;
+        } else {
+            float width = bounds().width();
+            if (!(width > 0f)) {
+                width = style().width();
+            }
+            if (!(width > 0f)) {
+                // Layout frame not computed yet (first pass). Measuring at a bogus width would
+                // poison minHeight, so defer until the width is stable (P50).
+                return;
+            }
+            float previousMin = content.style().minHeight();
+            content.style().minHeight(0f); // measure natural height, ignoring any imposed minimum
+            float natural;
+            try {
+                natural = contentEngine.measureHeight(width);
+            } finally {
+                content.style().minHeight(previousMin);
+            }
+            target = natural > 0f ? natural : previousMin;
         }
         if (target > 0f && content.style().minHeight() != target) {
             content.style().minHeight(target);

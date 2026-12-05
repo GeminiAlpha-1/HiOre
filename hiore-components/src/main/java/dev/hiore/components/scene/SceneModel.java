@@ -40,6 +40,8 @@ public final class SceneModel {
         this(width.value(), height.value(), theme, padding, gap, entries);
     }
 
+    // Float-dimension constructor stays package-private: ArchUnit forbids public constructors with
+    // bare float dimensions (P26-6/铁律二). Wide scenes use SizeToken.SCENE_WIDE / SCENE_EXTRA_WIDE.
     SceneModel(float width, float height, OreTheme theme, Space padding, Space gap,
                List<IWidgetFactory<? extends OreWidget>> entries) {
         this.width = width;
