@@ -118,7 +118,7 @@ public final class Fabric26RenderContext implements IRenderContext {
         requireBegun();
         String resolved = textSource.resolve(text);
         try {
-            var font = role == TypeRole.TITLE ? MinecraftFonts.display() : MinecraftFonts.body();
+            var font = FontRole.useDisplay(role, resolved) ? MinecraftFonts.display() : MinecraftFonts.body();
             extractor.text(font, resolved, Math.round(x), Math.round(y),
                     applyOpacity(theme.color(color)), shadow);
         } catch (IllegalStateException exception) {
@@ -134,7 +134,8 @@ public final class Fabric26RenderContext implements IRenderContext {
             return;
         }
         try {
-            var font = role == TypeRole.TITLE ? MinecraftFonts.display() : MinecraftFonts.body();
+            String resolved = textSource.resolve(text);
+            var font = FontRole.useDisplay(role, resolved) ? MinecraftFonts.display() : MinecraftFonts.body();
             if (y + font.lineHeight <= clip.y() || y >= clip.bottom()) {
                 return;
             }
@@ -142,7 +143,6 @@ public final class Fabric26RenderContext implements IRenderContext {
             if (maxWidth <= 0f) {
                 return;
             }
-            String resolved = textSource.resolve(text);
             String clipped = font.width(resolved) <= maxWidth ? resolved
                     : TextGeometry.clipToWidth(resolved, maxWidth, value -> font.width(value.toString()));
             if (clipped.isEmpty()) {

@@ -6,10 +6,13 @@ import dev.hiore.theme.Border;
 import dev.hiore.theme.ColorRole;
 import dev.hiore.theme.SizeToken;
 
+import java.util.function.Consumer;
+
 public final class OreSlider extends OreInteractive {
     private final SliderMode mode;
     private float value;
     private boolean dragging;
+    private Consumer<Float> onChanged;
 
     public OreSlider(ComponentContext context, SliderMode mode) {
         super(context);
@@ -21,10 +24,29 @@ public final class OreSlider extends OreInteractive {
         return value;
     }
 
+    /** Silent setter (no callback) for programmatic/initial state. */
     public void setValue(float value) {
+        this.value = clamp(value);
+    }
+
+    /** Registers a callback fired with the new value after the user changes the control (P47). */
+    public void setOnChanged(Consumer<Float> onChanged) {
+        this.onChanged = onChanged;
+    }
+
+    private void changeValue(float value) {
+        float next = clamp(value);
+        if (next != this.value) {
+            this.value = next;
+            if (onChanged != null) {
+                onChanged.accept(next);
+            }
+        }
+    }
+
+    private float clamp(float value) {
         float clamped = Math.max(0f, Math.min(Border.HAIRLINE.value(), value));
-        this.value = mode == SliderMode.DISCRETE_TICKS
-                ? Math.round(clamped * 10f) / 10f : clamped;
+        return mode == SliderMode.DISCRETE_TICKS ? Math.round(clamped * 10f) / 10f : clamped;
     }
 
     @Override
@@ -62,11 +84,11 @@ public final class OreSlider extends OreInteractive {
             return false;
         }
         if (key == KeyCodes.LEFT) {
-            setValue(value - (mode == SliderMode.DISCRETE_TICKS ? 0.1f : 0.05f));
+            changeValue(value - (mode == SliderMode.DISCRETE_TICKS ? 0.1f : 0.05f));
             return true;
         }
         if (key == KeyCodes.RIGHT) {
-            setValue(value + (mode == SliderMode.DISCRETE_TICKS ? 0.1f : 0.05f));
+            changeValue(value + (mode == SliderMode.DISCRETE_TICKS ? 0.1f : 0.05f));
             return true;
         }
         return false;
@@ -74,7 +96,7 @@ public final class OreSlider extends OreInteractive {
 
     private void updateValue(float mouseX) {
         float ratio = (mouseX - bounds().x()) / Math.max(Border.HAIRLINE.value(), bounds().width());
-        setValue(ratio);
+        changeValue(ratio);
     }
 
     @Override

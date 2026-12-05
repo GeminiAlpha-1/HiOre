@@ -53,7 +53,7 @@ public final class Fabric26TextMeasurer implements ITextMeasurer {
         String resolved = textSource.resolve(text);
         TypeStyle style = theme.type(role);
         try {
-            boolean display = role == TypeRole.TITLE;
+            boolean display = FontRole.useDisplay(role, resolved);
             Font roleFont = display ? MinecraftFonts.display() : MinecraftFonts.body();
             Ink ink = ink(roleFont, display ? displayInk : bodyInk, resolved);
             int fullWidth = roleFont.width(resolved);

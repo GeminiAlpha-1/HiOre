@@ -69,6 +69,8 @@ import dev.hiore.theme.TypeRole;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 /**
  * Token-based declarative builder covering all 30 widgets. Inline callbacks are declared next to the
@@ -221,9 +223,15 @@ public final class SceneBuilder implements OreScene {
 
     @Override
     public SceneBuilder toggle(boolean on) {
+        return toggle(on, null);
+    }
+
+    /** Toggle with a state-change callback fired on user interaction (P47). */
+    public SceneBuilder toggle(boolean on, Consumer<Boolean> onChanged) {
         return add(ctx -> {
             OreToggle toggle = new OreToggle(ctx);
             toggle.setOn(on);
+            toggle.setOnChanged(onChanged);
             return toggle;
         });
     }
@@ -238,13 +246,23 @@ public final class SceneBuilder implements OreScene {
 
     @Override
     public SceneBuilder slider(float value) {
-        return slider(SliderMode.CONTINUOUS, value);
+        return slider(SliderMode.CONTINUOUS, value, null);
     }
 
     public SceneBuilder slider(SliderMode mode, float value) {
+        return slider(mode, value, null);
+    }
+
+    /** Slider with a value-change callback fired on user interaction (P47). */
+    public SceneBuilder slider(float value, Consumer<Float> onChanged) {
+        return slider(SliderMode.CONTINUOUS, value, onChanged);
+    }
+
+    public SceneBuilder slider(SliderMode mode, float value, Consumer<Float> onChanged) {
         return add(ctx -> {
             OreSlider slider = new OreSlider(ctx, mode);
             slider.setValue(value);
+            slider.setOnChanged(onChanged);
             return slider;
         });
     }
@@ -279,9 +297,15 @@ public final class SceneBuilder implements OreScene {
     }
 
     public SceneBuilder keybind(KeyConflictPolicy policy, int keyCode) {
+        return keybind(policy, keyCode, null);
+    }
+
+    /** Keybind with a callback fired with the new key code after a capture completes (P47). */
+    public SceneBuilder keybind(KeyConflictPolicy policy, int keyCode, IntConsumer onChanged) {
         return add(ctx -> {
             OreKeybind keybind = new OreKeybind(ctx, policy);
             keybind.setKeyCode(keyCode);
+            keybind.setOnChanged(onChanged);
             return keybind;
         });
     }
@@ -340,12 +364,27 @@ public final class SceneBuilder implements OreScene {
         return add(ctx -> new OreDropdown(ctx, size, texts));
     }
 
+    /**
+     * Page-level scroll area that fills the remaining height of its parent so a long form is
+     * scrollable instead of being clipped to the fixed default height (P47).
+     */
     public SceneBuilder scrollPane(ScrollBarPolicy policy, SceneBuilder content) {
+        return scrollPane(policy, null, content);
+    }
+
+    /** Scroll area with an explicit fixed height (height {@code null} keeps the fill behaviour). */
+    public SceneBuilder scrollPane(ScrollBarPolicy policy, SizeToken height, SceneBuilder content) {
         SceneModel inner = content.build();
+        float fixedHeight = height == null ? Float.NaN : height.value();
         return add(ctx -> {
             OreSurface pane = new OreSurface(ctx, SurfaceVariant.WELL);
             inner.addTo(pane, ctx);
-            return new OreScrollPane(ctx, pane, policy);
+            OreScrollPane scroll = new OreScrollPane(ctx, pane, policy);
+            scroll.style().height(fixedHeight);
+            if (Float.isNaN(fixedHeight)) {
+                scroll.style().flexGrow(1f);
+            }
+            return scroll;
         });
     }
 

@@ -55,7 +55,7 @@ repositories {
 }
 
 dependencies {
-    modImplementation "dev.hiore:hiore-adapter-262:26.45.53+26.2"
+    modImplementation "dev.hiore:hiore-adapter-262:26.45.55+26.2"
 }
 ```
 
@@ -63,7 +63,7 @@ Non-Loom builds can use `implementation` for compile-time access and must place 
 
 ### Drop-in mod
 
-For drop-in installation, download `hiore-26.45.53+26.2.jar` from GitHub Releases and place it in `mods/`; it bundles the adapter and the four pure-Java modules and is the single source of the library. The showcase mod is published as `HiOreOfficialExample+<short-commit>-26.2.jar` (for example, `HiOreOfficialExample+517e533-26.2.jar`); it is a small add-on that demonstrates all controls and **requires the HiOre drop-in mod above** (it declares a dependency on `hiore` and bundles no modules, so the two never duplicate classes).
+For drop-in installation, download `hiore-26.45.55+26.2.jar` from GitHub Releases and place it in `mods/`; it bundles the adapter and the four pure-Java modules and is the single source of the library. The showcase mod is published as `HiOreOfficialExample+<short-commit>-26.2.jar` (for example, `HiOreOfficialExample+517e533-26.2.jar`); it is a small add-on that demonstrates all controls and **requires the HiOre drop-in mod above** (it declares a dependency on `hiore` and bundles no modules, so the two never duplicate classes).
 
 Declare a scene and mount it onto any screen (one call, centred, input included):
 
@@ -84,7 +84,7 @@ protected void init() {
 
 `SceneBuilder` exposes all 30 widgets, token-based sizing and inline callbacks; `OreScene` / `OreCanvas` remain the minimal compile-time facade for third parties that cannot reference the adapter. Business drawing beyond the stock widgets goes through `OreCustomRender` on `OreSurface` — never through `IRenderContext`.
 
-`hiore-official-example` renders `HiOreComponentShowcaseScreen` (14 pages, all 30 controls, component names labelled) and `HiOreSceneDemoScreen` (one-call declarative mount). Run with `./gradlew :hiore-official-example:runClient`; `Esc` returns to the title screen and `F8` reopens the showcase.
+`hiore-official-example` renders `HiOreComponentShowcaseScreen` (17 pages, all 30 controls, component names labelled) and `HiOreSceneDemoScreen` (one-call declarative mount). Run with `./gradlew :hiore-official-example:runClient`; `Esc` returns to the title screen and `F8` reopens the showcase.
 
 ## Build
 

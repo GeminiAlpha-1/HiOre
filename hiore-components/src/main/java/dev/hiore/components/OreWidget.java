@@ -28,6 +28,7 @@ public abstract class OreWidget {
     private OverlayManager overlayManager;
     private WidgetFailure failure;
     private RenderView customView;
+    private float inputOffsetY;
 
     protected OreWidget(ComponentContext context) {
         this.context = context;
@@ -43,6 +44,19 @@ public abstract class OreWidget {
 
     public Rect2f bounds() {
         return bounds;
+    }
+
+    /**
+     * Vertical offset that maps this widget's parent input space into its local space. Scroll
+     * containers set it on their content so hit-testing and pointer events follow the same
+     * translation the renderer applies (P46). Non-scrolling widgets keep the default 0.
+     */
+    float inputOffsetY() {
+        return inputOffsetY;
+    }
+
+    void setInputOffsetY(float offsetY) {
+        this.inputOffsetY = offsetY;
     }
 
     public List<OreWidget> children() {
@@ -171,8 +185,11 @@ public abstract class OreWidget {
                 continue;
             }
             try {
-                if (child.contains(x, y)) {
-                    OreWidget hit = child.hitTest(x, y);
+                // Descend into the child's local space so a scrolled content subtree is probed with
+                // the same translation the renderer used (P46).
+                float childY = y + child.inputOffsetY();
+                if (child.contains(x, childY)) {
+                    OreWidget hit = child.hitTest(x, childY);
                     if (hit != null) {
                         return hit;
                     }

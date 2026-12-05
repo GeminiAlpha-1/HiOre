@@ -10,6 +10,8 @@ import dev.hiore.theme.Border;
 import dev.hiore.theme.ColorRole;
 import dev.hiore.theme.TypeRole;
 
+import java.util.function.IntConsumer;
+
 public final class OreKeybind extends OreInteractive {
     private static final float BORDER = Border.HAIRLINE.value();
 
@@ -18,6 +20,7 @@ public final class OreKeybind extends OreInteractive {
     private int keyCode;
     private boolean conflict;
     private boolean capturing;
+    private IntConsumer onChanged;
 
     public OreKeybind(ComponentContext context, KeyConflictPolicy policy) {
         super(context);
@@ -32,6 +35,11 @@ public final class OreKeybind extends OreInteractive {
 
     public void setKeyCode(int keyCode) {
         this.keyCode = keyCode;
+    }
+
+    /** Registers a callback fired with the new key code after a successful capture (P47). */
+    public void setOnChanged(IntConsumer onChanged) {
+        this.onChanged = onChanged;
     }
 
     public boolean isConflict() {
@@ -63,8 +71,16 @@ public final class OreKeybind extends OreInteractive {
     @Override
     public boolean keyPressed(int key, int modifiers) {
         if (capturing) {
-            keyCode = key;
             capturing = false;
+            if (key == KeyCodes.ESCAPE) {
+                // Cancel the capture: keep the previous binding, do not notify (P47).
+                return true;
+            }
+            conflict = policy == KeyConflictPolicy.WARN && bridge.conflicts(keyCode, key);
+            keyCode = key;
+            if (onChanged != null) {
+                onChanged.accept(key);
+            }
             return true;
         }
         return super.keyPressed(key, modifiers);

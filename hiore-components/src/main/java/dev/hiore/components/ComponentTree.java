@@ -171,7 +171,7 @@ public final class ComponentTree {
                 }
                 boolean capture;
                 try {
-                    capture = target.pointerDown(event.x(), event.y());
+                    capture = target.pointerDown(event.x(), toLocalY(target, event.y()));
                 } catch (Throwable throwable) {
                     target.quarantine("pointerDown", throwable);
                     return false;
@@ -184,7 +184,7 @@ public final class ComponentTree {
             case POINTER_MOVE -> {
                 if (captured != null) {
                     try {
-                        return captured.pointerMove(event.x(), event.y());
+                        return captured.pointerMove(event.x(), toLocalY(captured, event.y()));
                     } catch (Throwable throwable) {
                         captured.quarantine("pointerMove", throwable);
                         captured = null;
@@ -195,7 +195,7 @@ public final class ComponentTree {
                 updateHover(target);
                 if (target != null) {
                     try {
-                        target.pointerMove(event.x(), event.y());
+                        target.pointerMove(event.x(), toLocalY(target, event.y()));
                     } catch (Throwable throwable) {
                         target.quarantine("pointerMove", throwable);
                     }
@@ -209,7 +209,7 @@ public final class ComponentTree {
                     return false;
                 }
                 try {
-                    return target.pointerUp(event.x(), event.y());
+                    return target.pointerUp(event.x(), toLocalY(target, event.y()));
                 } catch (Throwable throwable) {
                     target.quarantine("pointerUp", throwable);
                     return false;
@@ -249,6 +249,19 @@ public final class ComponentTree {
                 return false;
             }
         }
+    }
+
+    /**
+     * Maps a root/screen y into the target widget's local input space by accumulating the input
+     * offsets of the target and its ancestors. Scroll containers set this offset on their content
+     * so pointer events line up with the renderer's translation (P46).
+     */
+    private static float toLocalY(OreWidget target, float y) {
+        float local = y;
+        for (OreWidget node = target; node != null; node = node.parent()) {
+            local += node.inputOffsetY();
+        }
+        return local;
     }
 
     private boolean dispatchKey(IInputEvent event) {

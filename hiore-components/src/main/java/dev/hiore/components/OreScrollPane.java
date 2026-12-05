@@ -84,6 +84,7 @@ public final class OreScrollPane extends OreWidget {
         float contentHeight = contentHeight();
         float max = Math.max(0f, contentHeight - bounds().height());
         scrollY = Math.max(0f, Math.min(max, scrollY + delta));
+        content.setInputOffsetY(scrollY);
         if (delta != 0f) {
             wake();
         }
@@ -152,6 +153,7 @@ public final class OreScrollPane extends OreWidget {
     @Override
     public void update(float deltaSeconds) {
         idle += deltaSeconds;
+        content.setInputOffsetY(scrollY);
         super.update(deltaSeconds);
     }
 
@@ -248,5 +250,6 @@ public final class OreScrollPane extends OreWidget {
         float travel = Math.max(Border.HAIRLINE.value(), trackHeight - thumb.height());
         float ratio = Math.max(0f, Math.min(Border.HAIRLINE.value(), (thumbTop - trackTop) / travel));
         scrollY = ratio * maxScroll;
+        content.setInputOffsetY(scrollY);
     }
 }

@@ -119,7 +119,8 @@ public final class HiOreComponentShowcaseScreen extends Screen {
     private static final String[] PAGE_NAMES = {
             "基础原子", "表单控件", "反馈与文本", "导航控件", "滚动与浮层入口",
             "复合容器", "游戏物品", "游戏实体与面板", "模态宿主",
-            "标签页（水平）", "标签页（垂直）", "页面布局模板", "图标点阵", "3D 模型预览"
+            "标签页（水平）", "标签页（垂直）", "页面布局模板", "图标点阵", "3D 模型预览",
+            "P47 交互回调", "中文标题字体", "长表单整页滚动"
     };
     private static final int INITIAL_PAGE = Integer.getInteger("hiore.page", 0);
 
@@ -196,6 +197,9 @@ public final class HiOreComponentShowcaseScreen extends Screen {
         pages.add(buildLayoutTemplates(context));
         pages.add(buildIconGrids(context));
         pages.add(buildModelPreview(context));
+        pages.add(buildInteractionCallbacks(context));
+        pages.add(buildChineseTypography(context));
+        pages.add(buildScrollableForm(context));
         stage.addChild(pages.get(0));
         updatePageLabel();
         if (INITIAL_PAGE > 0) {
@@ -813,6 +817,123 @@ public final class HiOreComponentShowcaseScreen extends Screen {
         hint.style().width(CONTENT_W);
         page.addChild(hint);
         return page;
+    }
+
+    private Box buildInteractionCallbacks(ComponentContext context) {
+        Box page = newPage(context);
+
+        Box toggleRow = card(context, page, "OreToggle.onChanged", "点击开关，状态文本实时更新", 20f);
+        OreLabel toggleState = label(context, "状态：关", 170f, TypeRole.LABEL);
+        OreToggle toggle = new OreToggle(context);
+        toggle.style().width(48f);
+        toggle.setOnChanged(on -> toggleState.setText(new LiteralText("状态：" + (on ? "开" : "关"))));
+        toggleRow.addChild(toggleState);
+        toggleRow.addChild(toggle);
+
+        Box sliderRow = card(context, page, "OreSlider.onChanged", "拖动滑块，百分比实时更新", 20f);
+        OreLabel sliderValue = label(context, "数值：35%", 170f, TypeRole.LABEL);
+        OreSlider slider = new OreSlider(context, SliderMode.CONTINUOUS);
+        slider.style().width(190f);
+        slider.setValue(0.35f);
+        slider.setOnChanged(v -> sliderValue.setText(new LiteralText("数值：" + Math.round(v * 100f) + "%")));
+        sliderRow.addChild(sliderValue);
+        sliderRow.addChild(slider);
+
+        Box keybindRow = card(context, page, "OreKeybind.onChanged", "点击后按任意键；Esc 取消并保留原键", 20f);
+        OreLabel keyValue = label(context, "当前键码：" + KeyCodes.ENTER, 170f, TypeRole.LABEL);
+        OreKeybind keybind = new OreKeybind(context, KeyConflictPolicy.WARN);
+        keybind.style().width(190f);
+        keybind.setKeyCode(KeyCodes.ENTER);
+        keybind.setOnChanged(code -> keyValue.setText(new LiteralText("当前键码：" + code)));
+        keybindRow.addChild(keyValue);
+        keybindRow.addChild(keybind);
+
+        page.addChild(hint(context, "说明：回调仅在用户交互时触发；程序化 setOn/setValue/setKeyCode 不触发。"));
+        return page;
+    }
+
+    private Box buildChineseTypography(ComponentContext context) {
+        Box page = newPage(context);
+
+        Box titleRow = card(context, page, "TypeRole.TITLE 中文",
+                "标题含中文：回退正文默认字体，应正常显示而非方框", 24f);
+        titleRow.addChild(fullWidthLabel(context, "中文标题：安全设置（TITLE）", TypeRole.TITLE));
+
+        Box headingRow = card(context, page, "TypeRole.HEADING 中文", "对照组：分组标题", 20f);
+        headingRow.addChild(fullWidthLabel(context, "中文分组标题（HEADING）", TypeRole.HEADING));
+
+        Box bodyRow = card(context, page, "TypeRole.BODY 中文", "正文中文", 16f);
+        bodyRow.addChild(fullWidthLabel(context, "正文示例：高度呼号 / 安全功能（BODY）", TypeRole.BODY));
+
+        Box asciiRow = card(context, page, "TypeRole.TITLE ASCII", "纯英文标题仍使用 Minecraft Ten", 24f);
+        asciiRow.addChild(fullWidthLabel(context, "ASCII Title (Minecraft Ten)", TypeRole.TITLE));
+
+        page.addChild(hint(context, "若中文标题显示为方框，说明字体回退失效，请反馈。"));
+        return page;
+    }
+
+    private Box buildScrollableForm(ComponentContext context) {
+        Box page = newPage(context);
+        page.style().flexGrow(1f);
+
+        OreSurface content = new OreSurface(context, SurfaceVariant.CARD);
+        content.style().width(CONTENT_W).direction(LayoutStyle.Direction.COLUMN).gap(2f)
+                .padding(new Insets(4f, 4f, 4f, 4f));
+        float rowWidth = CONTENT_W - 16f;
+        for (int i = 1; i <= 14; i++) {
+            Box row = new Box(context, LayoutStyle.Direction.ROW, 6f);
+            row.style().width(rowWidth).height(20f).alignItems(LayoutStyle.Align.CENTER);
+            row.addChild(label(context, "设置项 " + i + "：", 110f, TypeRole.LABEL));
+            if (i % 3 == 1) {
+                OreLabel state = label(context, "关", 60f, TypeRole.LABEL);
+                OreToggle toggle = new OreToggle(context);
+                toggle.style().width(48f);
+                toggle.setOnChanged(on -> state.setText(new LiteralText(on ? "开" : "关")));
+                row.addChild(state);
+                row.addChild(toggle);
+            } else if (i % 3 == 2) {
+                OreLabel value = label(context, "30%", 60f, TypeRole.LABEL);
+                OreSlider slider = new OreSlider(context, SliderMode.CONTINUOUS);
+                slider.style().width(150f);
+                slider.setValue(0.3f);
+                slider.setOnChanged(v -> value.setText(new LiteralText(Math.round(v * 100f) + "%")));
+                row.addChild(value);
+                row.addChild(slider);
+            } else {
+                OreKeybind keybind = new OreKeybind(context, KeyConflictPolicy.WARN);
+                keybind.style().width(150f);
+                keybind.setKeyCode(KeyCodes.ENTER);
+                row.addChild(keybind);
+            }
+            content.addChild(row);
+        }
+        OreScrollPane scroll = new OreScrollPane(context, content, ScrollBarPolicy.ALWAYS);
+        scroll.style().width(CONTENT_W).height(Float.NaN).flexGrow(1f);
+
+        page.addChild(hint(context, "整页填满 + 可滚动：滚到底部后点击最后几行控件应生效（P46 命中 + P47 回调）。"));
+        page.addChild(scroll);
+        return page;
+    }
+
+    private OreLabel label(ComponentContext context, String text, float width, TypeRole role) {
+        OreLabel result = new OreLabel(context, new LiteralText(text), role, LabelOverflow.CLIP,
+                Math.round(width));
+        result.style().width(width);
+        return result;
+    }
+
+    private OreLabel fullWidthLabel(ComponentContext context, String text, TypeRole role) {
+        OreLabel result = new OreLabel(context, new LiteralText(text), role, LabelOverflow.ELLIPSIS,
+                Math.round(CARD_INNER_W));
+        result.style().width(CARD_INNER_W);
+        return result;
+    }
+
+    private OreLabel hint(ComponentContext context, String text) {
+        OreLabel result = new OreLabel(context, new LiteralText(text), TypeRole.CAPTION,
+                LabelOverflow.ELLIPSIS, Math.round(CONTENT_W));
+        result.style().width(CONTENT_W);
+        return result;
     }
 
     private static OreModelPreview modelPreview(ComponentContext context, ModelPreviewMode mode,

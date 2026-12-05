@@ -7,8 +7,11 @@ import dev.hiore.theme.ColorRole;
 import dev.hiore.theme.Space;
 import dev.hiore.theme.SoundRole;
 
+import java.util.function.Consumer;
+
 public final class OreToggle extends OreInteractive {
     private boolean on;
+    private Consumer<Boolean> onChanged;
 
     public OreToggle(ComponentContext context) {
         super(context);
@@ -19,13 +22,22 @@ public final class OreToggle extends OreInteractive {
         return on;
     }
 
+    /** Silent setter (no callback) for programmatic/initial state. */
     public void setOn(boolean on) {
         this.on = on;
+    }
+
+    /** Registers a callback fired with the new state after the user toggles the control (P47). */
+    public void setOnChanged(Consumer<Boolean> onChanged) {
+        this.onChanged = onChanged;
     }
 
     @Override
     protected void activate() {
         setOn(!on);
+        if (onChanged != null) {
+            onChanged.accept(on);
+        }
         context.sound().play(on ? SoundRole.TOGGLE_ON : SoundRole.TOGGLE_OFF, Border.HAIRLINE.value(), Border.HAIRLINE.value());
     }
 
