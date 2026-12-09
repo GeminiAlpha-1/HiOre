@@ -204,7 +204,7 @@ public final class OreModal extends OreWidget {
         }
         switch (event.kind()) {
             case POINTER_DOWN -> {
-                pointerDown(event.x(), event.y());
+                pointerDownEvent(event);
                 return true;
             }
             case POINTER_MOVE -> {
@@ -226,6 +226,33 @@ public final class OreModal extends OreWidget {
         if (contentTree != null) {
             contentTree.dispatch(event);
         }
+    }
+
+    /**
+     * POINTER_DOWN handling for {@link #handleEvent}: content hits forward the ORIGINAL event so the
+     * inner tree keeps code/modifiers (fixes lost button info); close/backdrop handled here (E3).
+     */
+    private void pointerDownEvent(IInputEvent event) {
+        if (!custom) {
+            if (area().contains(event.x(), event.y())) {
+                setOpen(false);
+            }
+            return;
+        }
+        if (modalRect.isEmpty()) {
+            layoutContent();
+        }
+        if (showHeader && showCloseButton && closeRect.contains(event.x(), event.y())) {
+            setOpen(false);
+            return;
+        }
+        if (!modalRect.contains(event.x(), event.y())) {
+            if (closeOnBackdropClick) {
+                setOpen(false);
+            }
+            return;
+        }
+        dispatchToContent(event);
     }
 
     @Override

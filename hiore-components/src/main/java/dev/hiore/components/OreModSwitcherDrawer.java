@@ -1,5 +1,6 @@
 package dev.hiore.components;
 
+import dev.hiore.components.platform.IInputEvent;
 import dev.hiore.components.platform.IRenderContext;
 import dev.hiore.components.platform.IText;
 import dev.hiore.components.platform.TextMetrics;
@@ -105,6 +106,51 @@ public final class OreModSwitcherDrawer extends OreWidget {
         return true;
     }
 
+    /**
+     * Exclusive input handling used by {@link OverlayManager} while the drawer is open: every event
+     * is consumed so it never leaks to the underlying tree; backdrop/close/row-selection close it.
+     */
+    boolean handleEvent(IInputEvent event) {
+        if (!open) {
+            return false;
+        }
+        switch (event.kind()) {
+            case POINTER_DOWN -> {
+                pointerDownEvent(event.x(), event.y());
+                return true;
+            }
+            case POINTER_MOVE -> {
+                if (drawerRect.contains(event.x(), event.y())) {
+                    updateCloseHover(event.x(), event.y());
+                }
+                return true;
+            }
+            case POINTER_UP, WHEEL, KEY_DOWN, KEY_UP, CHAR_TYPED -> {
+                return true;
+            }
+            default -> {
+                return true;
+            }
+        }
+    }
+
+    private void pointerDownEvent(float x, float y) {
+        if (closeRect.contains(x, y)) {
+            setOpen(false);
+            return;
+        }
+        int index = rowAt(x, y);
+        if (index >= 0) {
+            Item selected = items.get(index);
+            setOpen(false);
+            onSelect.accept(selected.id());
+            return;
+        }
+        if (!drawerRect.contains(x, y)) {
+            setOpen(false);
+        }
+    }
+
     private void updateCloseHover(float x, float y) {
         closeHovered = closeRect.contains(x, y);
     }
@@ -158,7 +204,8 @@ public final class OreModSwitcherDrawer extends OreWidget {
             float maxWidth = drawerRect.width() - 28f;
             TextMetrics metrics = context.textMeasurer().measure(item.title(), TypeRole.BODY, maxWidth);
             float ty = textCenterY(ry, ROW_H, metrics);
-            text(ctx, item.title(), drawerRect.x() + 24f, ty, TypeRole.BODY, ColorRole.TEXT_PRIMARY);
+            textClipped(ctx, item.title(), drawerRect.x() + 24f, ty, TypeRole.BODY,
+                    ColorRole.TEXT_PRIMARY, drawerRect);
         }
     }
 

@@ -120,13 +120,34 @@ public final class OverlayManager {
     public boolean closeTop() {
         for (int i = entries.size() - 1; i >= 0; i--) {
             Entry entry = entries.get(i);
-            if (entry.layer() != Layer.POPUP && entry.layer() != Layer.MODAL) {
+            OreWidget widget = entry.widget();
+            if (widget instanceof OreModal modal) {
+                if (!modal.isOpen()) {
+                    // Drop stale closed entries without treating them as this close's result (E3).
+                    entries.remove(i);
+                    continue;
+                }
+                if (entry.layer() == Layer.POPUP || entry.layer() == Layer.MODAL) {
+                    modal.setOpen(false);
+                    entries.remove(i);
+                    return true;
+                }
                 continue;
             }
-            if (entry.widget() instanceof OreModal modal) {
-                modal.setOpen(false);
-            } else if (entry.widget() instanceof OreModSwitcherDrawer drawer) {
-                drawer.setOpen(false);
+            if (widget instanceof OreModSwitcherDrawer drawer) {
+                if (!drawer.isOpen()) {
+                    entries.remove(i);
+                    continue;
+                }
+                if (entry.layer() == Layer.POPUP || entry.layer() == Layer.MODAL) {
+                    drawer.setOpen(false);
+                    entries.remove(i);
+                    return true;
+                }
+                continue;
+            }
+            if (entry.layer() != Layer.POPUP && entry.layer() != Layer.MODAL) {
+                continue;
             }
             entries.remove(i);
             return true;
@@ -140,6 +161,17 @@ public final class OverlayManager {
             if (entry.layer() == Layer.MODAL && entry.widget() instanceof OreModal modal
                     && modal.isOpen()) {
                 return modal;
+            }
+        }
+        return null;
+    }
+
+    private OreModSwitcherDrawer topOpenDrawer() {
+        for (int i = entries.size() - 1; i >= 0; i--) {
+            Entry entry = entries.get(i);
+            if (entry.layer() == Layer.MODAL && entry.widget() instanceof OreModSwitcherDrawer drawer
+                    && drawer.isOpen()) {
+                return drawer;
             }
         }
         return null;
@@ -171,9 +203,32 @@ public final class OverlayManager {
                 return true;
             }
             try {
-                return modal.handleEvent(event);
+                boolean handled = modal.handleEvent(event);
+                if (!modal.isOpen()) {
+                    remove(modal);
+                }
+                return handled;
             } catch (Throwable throwable) {
                 quarantineEntryFor(modal, "overlayInput", throwable);
+                return true;
+            }
+        }
+        OreModSwitcherDrawer drawer = topOpenDrawer();
+        if (drawer != null) {
+            // An open drawer is exclusive like a modal: it intercepts every event, no passthrough.
+            if (event.kind() == IInputEvent.Kind.KEY_DOWN && event.code() == KeyCodes.ESCAPE) {
+                drawer.setOpen(false);
+                remove(drawer);
+                return true;
+            }
+            try {
+                boolean handled = drawer.handleEvent(event);
+                if (!drawer.isOpen()) {
+                    remove(drawer);
+                }
+                return handled;
+            } catch (Throwable throwable) {
+                quarantineEntryFor(drawer, "overlayInput", throwable);
                 return true;
             }
         }

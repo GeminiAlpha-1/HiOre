@@ -3,6 +3,7 @@ package dev.hiore.adapter262;
 import dev.hiore.components.ComponentContext;
 import dev.hiore.components.ComponentTree;
 import dev.hiore.components.OreModSwitcherDrawer;
+import dev.hiore.components.OreWidget;
 import dev.hiore.components.OverlayManager;
 import dev.hiore.components.platform.IInputEvent;
 import dev.hiore.components.platform.InputEvent;
@@ -160,6 +161,15 @@ public final class HiOreHost {
      * selection back through {@link HiOreScreenRegistry#open(String)}.
      */
     public void openModSwitcher(String currentId) {
+        OverlayManager overlays = scene.tree().overlayManager();
+        // Toggle: if a switcher drawer is already open, close and remove it instead of stacking.
+        for (OreWidget overlay : overlays.overlays()) {
+            if (overlay instanceof OreModSwitcherDrawer existing && existing.isOpen()) {
+                existing.setOpen(false);
+                overlays.remove(existing);
+                return;
+            }
+        }
         List<OreModSwitcherDrawer.Item> items = new ArrayList<>();
         for (HiOreScreenRegistry.Entry entry : HiOreScreenRegistry.availableEntries()) {
             items.add(new OreModSwitcherDrawer.Item(entry.id(), entry.title(), entry.icon(),
@@ -168,7 +178,7 @@ public final class HiOreHost {
         OreModSwitcherDrawer drawer = new OreModSwitcherDrawer(context, items,
                 id -> HiOreScreenRegistry.open(id), () -> {
                 });
-        scene.tree().overlayManager().push(drawer, OverlayManager.Layer.MODAL);
+        overlays.push(drawer, OverlayManager.Layer.MODAL);
         drawer.setOpen(true);
     }
 

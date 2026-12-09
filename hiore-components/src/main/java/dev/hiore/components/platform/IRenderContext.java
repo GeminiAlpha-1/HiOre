@@ -54,7 +54,7 @@ public interface IRenderContext {
     void popOpacity();
 
     /**
-     * Draws an external texture (e.g. {@code "flymetothemcoo:textures/gui/icons/action_maintenance.png"})
+     * Draws an external texture (e.g. {@code "example:textures/gui/icon.png"})
      * into {@code rect}, tinted by {@code tintArgb} (E5). Missing/invalid textures must degrade
      * silently to a placeholder or no-op with a rate-limited log, never throw and abort the frame.
      */

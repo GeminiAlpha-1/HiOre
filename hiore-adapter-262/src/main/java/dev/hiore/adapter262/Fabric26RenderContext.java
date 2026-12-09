@@ -16,6 +16,7 @@ import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
+import org.joml.Vector2f;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -209,10 +210,11 @@ public final class Fabric26RenderContext implements IRenderContext {
         stack.pushClip();
         int depth = stack.clipDepth();
         if (depth == 1) {
-            // Clip rectangles are expressed in HiOre logical coordinates, not vanilla GUI-scaled
-            // coordinates. Using the vanilla size here clips half the UI away when the vanilla
-            // scale is larger than the HiOre override (e.g. maximized window at scale 2).
-            clips[0].set(0f, 0f, OreGuiScale.width(), OreGuiScale.height());
+            // The viewport boundary must be expressed in the current local (draw) coordinate space.
+            // Under FitPolicy.CONTAIN the pose carries translate+scale, so using the raw logical size
+            // clipped away base-canvas content outside it (e.g. base 800x450 in a 480x270 viewport).
+            // Invert the current pose and map the full screen rectangle back into local coordinates.
+            resetViewportClip();
         }
         Rect2f current = clips[depth - 1];
         Rect2f next = clips[depth];
@@ -280,15 +282,47 @@ public final class Fabric26RenderContext implements IRenderContext {
                 Math.round(rect.right()), Math.round(rect.bottom()));
     }
 
+    private void resetViewportClip() {
+        localViewport(new Matrix3x2f(extractor.pose()), OreGuiScale.width(), OreGuiScale.height(),
+                OreGuiScale.renderScale(), clips[0]);
+    }
+
+    /**
+     * Maps the physical viewport rectangle back into the current local (draw) coordinate space by
+     * inverting {@code pose}. Package-private + static so the CONTAIN clip math is unit-testable
+     * without a live Minecraft render pipeline.
+     */
+    static void localViewport(Matrix3x2f pose, float logicalWidth, float logicalHeight,
+                              float renderScale, Rect2f out) {
+        Matrix3x2f inverse = new Matrix3x2f(pose).invert();
+        Vector2f topLeft = inverse.transformPosition(0f, 0f, new Vector2f());
+        Vector2f bottomRight = inverse.transformPosition(logicalWidth * renderScale,
+                logicalHeight * renderScale, new Vector2f());
+        float minX = Math.min(topLeft.x, bottomRight.x);
+        float minY = Math.min(topLeft.y, bottomRight.y);
+        out.set(minX, minY, Math.abs(bottomRight.x - topLeft.x), Math.abs(bottomRight.y - topLeft.y));
+    }
+
     private ScreenRectangle currentScissor() {
         int depth = stack.clipDepth();
         if (depth == 0) {
             return null;
         }
-        Rect2f clip = clips[depth];
-        float scale = OreGuiScale.renderScale();
-        return new ScreenRectangle(Math.round(clip.x() * scale), Math.round(clip.y() * scale),
-                Math.round(clip.width() * scale), Math.round(clip.height() * scale));
+        return scissorOf(new Matrix3x2f(extractor.pose()), clips[depth]);
+    }
+
+    /**
+     * Transforms the clip rect's top-left/bottom-right points by the current pose into vanilla GUI
+     * (screen) space so SDF rectangles scissor at the right place under CONTAIN (E2).
+     */
+    static ScreenRectangle scissorOf(Matrix3x2f pose, Rect2f clip) {
+        Vector2f topLeft = pose.transformPosition(clip.x(), clip.y(), new Vector2f());
+        Vector2f bottomRight = pose.transformPosition(clip.right(), clip.bottom(), new Vector2f());
+        int x = Math.round(Math.min(topLeft.x, bottomRight.x));
+        int y = Math.round(Math.min(topLeft.y, bottomRight.y));
+        int width = Math.round(Math.abs(bottomRight.x - topLeft.x));
+        int height = Math.round(Math.abs(bottomRight.y - topLeft.y));
+        return new ScreenRectangle(x, y, width, height);
     }
 
     private int applyOpacity(int argb) {
