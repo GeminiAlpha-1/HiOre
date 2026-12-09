@@ -1,5 +1,6 @@
 package dev.hiore.components.scene;
 
+import dev.hiore.api.FitPolicy;
 import dev.hiore.components.ComponentContext;
 import dev.hiore.components.ComponentTree;
 import dev.hiore.components.OreSurface;
@@ -28,28 +29,43 @@ public final class SceneModel {
     private final Space padding;
     private final Space gap;
     private final List<IWidgetFactory<? extends OreWidget>> entries;
+    private final FitPolicy fitPolicy;
+    private final float minFitScale;
+    private final float maxFitScale;
+    private final float fitMargin;
 
     /**
      * Builds a scene directly without {@link SceneBuilder}, for advanced composition where the
      * entries are already expressed as {@link IWidgetFactory} instances. Dimensions use tokens
      * ({@link SizeToken}) to match the rest of the public API; {@link SceneBuilder#build()} remains
-     * the recommended path for the common case (P49).
+     * the recommended path for the common case (P49). Fit settings default to {@link FitPolicy#NONE}.
      */
     public SceneModel(SizeToken width, SizeToken height, OreTheme theme, Space padding, Space gap,
                       List<IWidgetFactory<? extends OreWidget>> entries) {
-        this(width.value(), height.value(), theme, padding, gap, entries);
+        this(width.value(), height.value(), theme, padding, gap, entries,
+                FitPolicy.NONE, 0.25f, 1f, 8f);
     }
 
     // Float-dimension constructor stays package-private: ArchUnit forbids public constructors with
     // bare float dimensions (P26-6/铁律二). Wide scenes use SizeToken.SCENE_WIDE / SCENE_EXTRA_WIDE.
     SceneModel(float width, float height, OreTheme theme, Space padding, Space gap,
                List<IWidgetFactory<? extends OreWidget>> entries) {
+        this(width, height, theme, padding, gap, entries, FitPolicy.NONE, 0.25f, 1f, 8f);
+    }
+
+    SceneModel(float width, float height, OreTheme theme, Space padding, Space gap,
+               List<IWidgetFactory<? extends OreWidget>> entries, FitPolicy fitPolicy,
+               float minFitScale, float maxFitScale, float fitMargin) {
         this.width = width;
         this.height = height;
         this.theme = Objects.requireNonNull(theme, "theme");
         this.padding = Objects.requireNonNull(padding, "padding");
         this.gap = Objects.requireNonNull(gap, "gap");
         this.entries = List.copyOf(entries);
+        this.fitPolicy = Objects.requireNonNull(fitPolicy, "fitPolicy");
+        this.minFitScale = minFitScale;
+        this.maxFitScale = maxFitScale;
+        this.fitMargin = fitMargin;
     }
 
     public float width() {
@@ -70,6 +86,22 @@ public final class SceneModel {
 
     public Space gap() {
         return gap;
+    }
+
+    public FitPolicy fitPolicy() {
+        return fitPolicy;
+    }
+
+    public float minFitScale() {
+        return minFitScale;
+    }
+
+    public float maxFitScale() {
+        return maxFitScale;
+    }
+
+    public float fitMargin() {
+        return fitMargin;
     }
 
     public int widgetCount() {

@@ -1,38 +1,90 @@
 package dev.hiore.adapter262;
 
+import dev.hiore.api.FitPolicy;
 import dev.hiore.components.platform.ITimeSource;
 import dev.hiore.core.geom.Rect2f;
 
 /**
- * Per-frame driver shared by {@link HiOreHost}: re-centres the scene inside the current HiOre
- * viewport, lays it out and forwards the platform delta unchanged. Keeping the delta source
- * outside the host makes animation timing independent from the hard-coded 20 TPS step.
+ * Per-frame driver shared by {@link HiOreHost}: computes the fit transform, lays the scene out and
+ * forwards the platform delta unchanged. {@link FitPolicy#NONE} keeps the original 1:1 centred
+ * behaviour; {@link FitPolicy#CONTAIN} uniformly scales the base canvas to fit the viewport while
+ * always laying the tree out at its logical size (never shrinking sceneWidth/sceneHeight, which
+ * would collapse internal layout).
  */
 final class SceneTickDriver {
     private final ITimeSource timeSource;
     private final LayoutSink layoutSink;
     private final UpdateSink updateSink;
+    private final FitPolicy fitPolicy;
+    private final float minFitScale;
+    private final float maxFitScale;
+    private final float fitMargin;
     private final Rect2f viewport = new Rect2f();
+    private float offsetX;
+    private float offsetY;
+    private float scale = 1f;
 
     SceneTickDriver(ITimeSource timeSource, LayoutSink layoutSink, UpdateSink updateSink) {
+        this(timeSource, layoutSink, updateSink, FitPolicy.NONE, 0.25f, 1f, 8f);
+    }
+
+    SceneTickDriver(ITimeSource timeSource, LayoutSink layoutSink, UpdateSink updateSink,
+                    FitPolicy fitPolicy, float minFitScale, float maxFitScale, float fitMargin) {
         if (timeSource == null || layoutSink == null || updateSink == null) {
             throw new NullPointerException("scene tick dependency");
         }
         this.timeSource = timeSource;
         this.layoutSink = layoutSink;
         this.updateSink = updateSink;
+        this.fitPolicy = fitPolicy == null ? FitPolicy.NONE : fitPolicy;
+        this.minFitScale = minFitScale;
+        this.maxFitScale = maxFitScale;
+        this.fitMargin = fitMargin;
     }
 
     void tick(float viewportWidth, float viewportHeight, float sceneWidth, float sceneHeight) {
-        float x = (viewportWidth - sceneWidth) * 0.5f;
-        float y = (viewportHeight - sceneHeight) * 0.5f;
-        viewport.set(x, y, sceneWidth, sceneHeight);
+        if (fitPolicy == FitPolicy.CONTAIN) {
+            float availW = Math.max(1f, viewportWidth - fitMargin * 2f);
+            float availH = Math.max(1f, viewportHeight - fitMargin * 2f);
+            float safeSceneW = Math.max(1f, sceneWidth);
+            float safeSceneH = Math.max(1f, sceneHeight);
+            float rawScale = Math.min(availW / safeSceneW, availH / safeSceneH);
+            scale = Math.max(minFitScale, Math.min(maxFitScale, rawScale));
+            offsetX = (viewportWidth - sceneWidth * scale) * 0.5f;
+            offsetY = (viewportHeight - sceneHeight * scale) * 0.5f;
+            // Lay the tree out at its logical size; the fit transform is applied only at render time.
+            viewport.set(0f, 0f, sceneWidth, sceneHeight);
+        } else {
+            scale = 1f;
+            offsetX = (viewportWidth - sceneWidth) * 0.5f;
+            offsetY = (viewportHeight - sceneHeight) * 0.5f;
+            viewport.set(offsetX, offsetY, sceneWidth, sceneHeight);
+        }
         layoutSink.layout(viewport);
         updateSink.update(timeSource.deltaSeconds());
     }
 
     Rect2f viewport() {
         return viewport;
+    }
+
+    float offsetX() {
+        return offsetX;
+    }
+
+    float offsetY() {
+        return offsetY;
+    }
+
+    float scale() {
+        return scale;
+    }
+
+    FitTransform transform() {
+        return new FitTransform(offsetX, offsetY, scale);
+    }
+
+    record FitTransform(float offsetX, float offsetY, float scale) {
     }
 
     @FunctionalInterface

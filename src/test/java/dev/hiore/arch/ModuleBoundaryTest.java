@@ -130,6 +130,10 @@ class ModuleBoundaryTest {
             .and().areDeclaredInClassesThat().resideOutsideOfPackage("dev.hiore.components.platform..")
             .and().areDeclaredInClassesThat()
             .doNotHaveFullyQualifiedName("dev.hiore.components.OreVirtualList")
+            // E3: OreModal custom-content mode takes consumer-supplied dimensions (the spec mandates
+            // `float width, float height`), treated as layout geometry rather than a themed size token.
+            .and().areDeclaredInClassesThat()
+            .doNotHaveFullyQualifiedName("dev.hiore.components.OreModal")
             .should(new ArchCondition<JavaConstructor>("avoid bare float size parameters") {
                 @Override
                 public void check(JavaConstructor constructor, ConditionEvents events) {

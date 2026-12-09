@@ -15,6 +15,15 @@ public interface IRenderContext {
 
     void submitText(IText text, float x, float y, TypeRole role, ColorRole color);
 
+    /**
+     * Submits text with an explicit ARGB colour (E4). Used for dynamic semantic colours (e.g. a
+     * red/green item count) without polluting the themed {@link ColorRole} set. The default falls
+     * back to the primary text colour so non-rewriting backends still render.
+     */
+    default void submitTextArgb(IText text, float x, float y, TypeRole role, int argb) {
+        submitText(text, x, y, role, ColorRole.TEXT_PRIMARY);
+    }
+
     default void submitText(IText text, float x, float y, TypeRole role, ColorRole color, boolean shadow) {
         submitText(text, x, y, role, color);
     }
@@ -43,4 +52,13 @@ public interface IRenderContext {
     void pushOpacity(float alpha);
 
     void popOpacity();
+
+    /**
+     * Draws an external texture (e.g. {@code "flymetothemcoo:textures/gui/icons/action_maintenance.png"})
+     * into {@code rect}, tinted by {@code tintArgb} (E5). Missing/invalid textures must degrade
+     * silently to a placeholder or no-op with a rate-limited log, never throw and abort the frame.
+     */
+    default void submitTexture(String textureId, Rect2f rect, int tintArgb) {
+        // no-op default
+    }
 }

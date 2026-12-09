@@ -38,12 +38,46 @@ public final class Fabric26GameObjectRenderer implements IGameObjectRenderer {
     private final Vector3f origin = new Vector3f();
     private final Quaternionf rotation = new Quaternionf();
     private final Quaternionf pitchRotation = new Quaternionf();
+    private final Rect2f fitRect = new Rect2f();
     private GuiGraphicsExtractor extractor;
     private IModelPreviewRenderer modelPreviewRenderer;
     private float partialTick;
+    private float fitOffsetX;
+    private float fitOffsetY;
+    private float fitScale = 1f;
 
     void setModelPreviewRenderer(IModelPreviewRenderer renderer) {
         this.modelPreviewRenderer = renderer;
+    }
+
+    /**
+     * Syncs the current frame's fit transform (E2). {@code submitModel}/{@code submitEntity} map
+     * their HiOre-local rects into HiOre viewport space before converting to MC GUI coordinates;
+     * {@code submitItem} relies on the pose (which already carries the transform) and must not be
+     * double-scaled.
+     */
+    void setFitTransform(float offsetX, float offsetY, float fitScale) {
+        this.fitOffsetX = offsetX;
+        this.fitOffsetY = offsetY;
+        this.fitScale = fitScale;
+    }
+
+    private Rect2f mapFit(Rect2f rect) {
+        return mapFit(rect, fitOffsetX, fitOffsetY, fitScale, fitRect);
+    }
+
+    /**
+     * Maps a HiOre-local rect into HiOre viewport space using the fit transform. Identity transform
+     * returns the source rect untouched (so {@link #submitItem}, which relies on the pose, and the
+     * no-fit path pay no allocation). Package-private for unit testing.
+     */
+    static Rect2f mapFit(Rect2f rect, float offsetX, float offsetY, float scale, Rect2f out) {
+        if (scale == 1f && offsetX == 0f && offsetY == 0f) {
+            return rect;
+        }
+        out.set(offsetX + rect.x() * scale, offsetY + rect.y() * scale,
+                rect.width() * scale, rect.height() * scale);
+        return out;
     }
 
     void bind(GuiGraphicsExtractor extractor, float partialTick) {
@@ -121,11 +155,12 @@ public final class Fabric26GameObjectRenderer implements IGameObjectRenderer {
         origin.set(0f, state.boundingBoxHeight * 0.5f, 0f);
         pitchRotation.identity().rotateX(pitch * 20f * DEG_TO_RAD);
         rotation.identity().rotateZ(PI).mul(pitchRotation);
+        Rect2f mapped = mapFit(rect);
         float oreScale = OreGuiScale.renderScale();
-        int left = Math.round(rect.x() * oreScale);
-        int top = Math.round(rect.y() * oreScale);
-        int right = left + Math.round(rect.width() * oreScale);
-        int bottom = top + Math.round(rect.height() * oreScale);
+        int left = Math.round(mapped.x() * oreScale);
+        int top = Math.round(mapped.y() * oreScale);
+        int right = left + Math.round(mapped.width() * oreScale);
+        int bottom = top + Math.round(mapped.height() * oreScale);
         target.entity(state, GUI_ENTITY_SCALE, origin, rotation, pitchRotation,
                 left, top, right, bottom);
     }
@@ -139,7 +174,8 @@ public final class Fabric26GameObjectRenderer implements IGameObjectRenderer {
         if (rect.width() < 1f || rect.height() < 1f) {
             return;
         }
-        dispatch(modelPreviewRenderer, extractor, handle, rect, yaw, pitch, zoom, orthographic,
+        Rect2f mapped = mapFit(rect);
+        dispatch(modelPreviewRenderer, extractor, handle, mapped, yaw, pitch, zoom, orthographic,
                 partialTick);
     }
 

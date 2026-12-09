@@ -2,6 +2,7 @@ package dev.hiore.components;
 
 import dev.hiore.components.platform.IInputEvent;
 import dev.hiore.components.platform.IRenderContext;
+import dev.hiore.core.geom.Rect2f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,6 +25,8 @@ public final class OverlayManager {
 
     private final List<Entry> entries = new ArrayList<>();
     private final List<WidgetFailure> failures = new ArrayList<>();
+    private final Rect2f lastViewport = new Rect2f();
+    private boolean hasViewport;
 
     public void push(OreWidget overlay) {
         push(overlay, Layer.CONTENT);
@@ -41,6 +44,33 @@ public final class OverlayManager {
         }
         entries.add(new Entry(overlay, layer));
         sortByLayer();
+        if (overlay instanceof OreModal modal && hasViewport) {
+            // Lay a freshly pushed modal out immediately so its first frame is not 0x0 (E3).
+            modal.setViewport(lastViewport);
+            modal.layoutContent();
+        } else if (overlay instanceof OreModSwitcherDrawer drawer && hasViewport) {
+            drawer.setViewport(lastViewport);
+        }
+    }
+
+    /**
+     * Updates every modal's viewport and re-lays its content for the current frame (E3). Called from
+     * {@link ComponentTree#layout(Rect2f)} after the tree has been laid out.
+     */
+    public void layout(Rect2f viewport) {
+        if (viewport == null) {
+            return;
+        }
+        lastViewport.set(viewport.x(), viewport.y(), viewport.width(), viewport.height());
+        hasViewport = true;
+        for (Entry entry : entries) {
+            if (entry.widget() instanceof OreModal modal) {
+                modal.setViewport(viewport);
+                modal.layoutContent();
+            } else if (entry.widget() instanceof OreModSwitcherDrawer drawer) {
+                drawer.setViewport(viewport);
+            }
+        }
     }
 
     public void remove(OreWidget overlay) {
@@ -95,6 +125,8 @@ public final class OverlayManager {
             }
             if (entry.widget() instanceof OreModal modal) {
                 modal.setOpen(false);
+            } else if (entry.widget() instanceof OreModSwitcherDrawer drawer) {
+                drawer.setOpen(false);
             }
             entries.remove(i);
             return true;
@@ -130,12 +162,24 @@ public final class OverlayManager {
     }
 
     public boolean dispatch(IInputEvent event) {
+        OreModal modal = topModal();
+        if (modal != null) {
+            // A modal is exclusive: the topmost open modal intercepts every event (E3).
+            if (event.kind() == IInputEvent.Kind.KEY_DOWN && event.code() == KeyCodes.ESCAPE) {
+                modal.setOpen(false);
+                remove(modal);
+                return true;
+            }
+            try {
+                return modal.handleEvent(event);
+            } catch (Throwable throwable) {
+                quarantineEntryFor(modal, "overlayInput", throwable);
+                return true;
+            }
+        }
         for (int i = entries.size() - 1; i >= 0; i--) {
             OreWidget overlay = entries.get(i).widget();
             if (event.kind() == IInputEvent.Kind.KEY_DOWN) {
-                if (overlay instanceof OreModal modal && modal.isOpen()) {
-                    return dispatchKey(modal, event);
-                }
                 continue;
             }
             if (!overlay.contains(event.x(), event.y())) {
@@ -166,6 +210,16 @@ public final class OverlayManager {
             }
         }
         return false;
+    }
+
+    private void quarantineEntryFor(OreWidget widget, String phase, Throwable cause) {
+        for (int i = entries.size() - 1; i >= 0; i--) {
+            if (entries.get(i).widget() == widget) {
+                quarantine(entries.get(i), phase, cause);
+                return;
+            }
+        }
+        failures.add(new WidgetFailure(widget, phase, cause));
     }
 
     private boolean dispatchKey(OreModal modal, IInputEvent event) {

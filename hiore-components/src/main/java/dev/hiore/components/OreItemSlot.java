@@ -28,6 +28,10 @@ public final class OreItemSlot extends OreInteractive {
     private int durabilityMax;
     private IText countText;
     private float countWidth;
+    private boolean showSingleCount;
+    private ColorRole countColorRole = ColorRole.TEXT_PRIMARY;
+    private boolean hasCountArgb;
+    private int countArgb;
 
     public OreItemSlot(ComponentContext context, SlotStyle slotStyle) {
         super(context);
@@ -46,6 +50,37 @@ public final class OreItemSlot extends OreInteractive {
     public void setItem(IItemHandle item) {
         this.item = item;
         refresh();
+    }
+
+    /** When true, a count of 1 is still drawn in the bottom-right corner (E4). */
+    public OreItemSlot setShowSingleCount(boolean show) {
+        this.showSingleCount = show;
+        return this;
+    }
+
+    public boolean isShowSingleCount() {
+        return showSingleCount;
+    }
+
+    /** Sets a themed count colour and clears any custom ARGB. */
+    public OreItemSlot setCountColor(ColorRole role) {
+        this.countColorRole = role == null ? ColorRole.TEXT_PRIMARY : role;
+        this.hasCountArgb = false;
+        return this;
+    }
+
+    /** Sets a custom ARGB count colour (e.g. red for missing, green for satisfied). */
+    public OreItemSlot setCountArgb(int argb) {
+        this.countArgb = argb;
+        this.hasCountArgb = true;
+        return this;
+    }
+
+    /** Restores the default count colour role and clears any custom ARGB. */
+    public OreItemSlot clearCountColor() {
+        this.countColorRole = ColorRole.TEXT_PRIMARY;
+        this.hasCountArgb = false;
+        return this;
     }
 
     public int count() {
@@ -107,14 +142,18 @@ public final class OreItemSlot extends OreInteractive {
             float lineHeight = context.theme().type(TypeRole.CAPTION).lineHeight();
             float x = bounds().right() - countWidth - INNER_PAD;
             float y = bounds().bottom() - lineHeight - INNER_PAD;
-            text(ctx, countText, x, y, TypeRole.CAPTION, ColorRole.TEXT_PRIMARY);
+            if (hasCountArgb) {
+                ctx.submitTextArgb(countText, x, y, TypeRole.CAPTION, countArgb);
+            } else {
+                text(ctx, countText, x, y, TypeRole.CAPTION, countColorRole);
+            }
         }
         super.renderForeground(ctx);
     }
 
     private boolean showsCount() {
-        return !empty && count > 1 && slotStyle != SlotStyle.OUTPUT_ONLY
-                && slotStyle != SlotStyle.GHOST_FILTER;
+        return !empty && (showSingleCount ? count >= 1 : count > 1)
+                && slotStyle != SlotStyle.OUTPUT_ONLY && slotStyle != SlotStyle.GHOST_FILTER;
     }
 
     private void drawItem(IRenderContext ctx) {
@@ -125,9 +164,12 @@ public final class OreItemSlot extends OreInteractive {
         if (renderer == null) {
             return;
         }
-        float inset = (slotStyle.outer() - slotStyle.inner()) * 0.5f;
-        itemRect.set(bounds().x() + inset, bounds().y() + inset, slotStyle.inner(), slotStyle.inner());
-        renderer.submitItem(item, itemRect, slotStyle.inner() / ITEM_TEXTURE_SIZE);
+        float outer = Math.min(bounds().width(), bounds().height());
+        float inner = Math.max(1f, outer - 2f * BORDER - 2f * INNER_PAD);
+        float x = bounds().x() + (bounds().width() - inner) * 0.5f;
+        float y = bounds().y() + (bounds().height() - inner) * 0.5f;
+        itemRect.set(x, y, inner, inner);
+        renderer.submitItem(item, itemRect, inner / ITEM_TEXTURE_SIZE);
     }
 
     private void drawDamage(IRenderContext ctx) {

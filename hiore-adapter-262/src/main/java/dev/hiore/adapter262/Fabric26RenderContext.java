@@ -12,16 +12,21 @@ import dev.hiore.theme.TypeRole;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 public final class Fabric26RenderContext implements IRenderContext {
     private static final Logger LOG = LoggerFactory.getLogger("hiore-adapter");
     private static final AtomicBoolean SDF_LOGGED = new AtomicBoolean();
+    private static final Set<String> WARNED_TEXTURES = ConcurrentHashMap.newKeySet();
 
     private final GuiGraphicsExtractor extractor;
     private final OreTheme theme;
@@ -123,6 +128,49 @@ public final class Fabric26RenderContext implements IRenderContext {
                     applyOpacity(theme.color(color)), shadow);
         } catch (IllegalStateException exception) {
             // Font providers are being reloaded; skip this frame instead of crashing.
+        }
+    }
+
+    @Override
+    public void submitTextArgb(IText text, float x, float y, TypeRole role, int argb) {
+        requireBegun();
+        String resolved = textSource.resolve(text);
+        try {
+            var font = FontRole.useDisplay(role, resolved) ? MinecraftFonts.display() : MinecraftFonts.body();
+            extractor.text(font, resolved, Math.round(x), Math.round(y), applyOpacity(argb), false);
+        } catch (IllegalStateException exception) {
+            // Font providers are being reloaded; skip this frame instead of crashing.
+        }
+    }
+
+    @Override
+    public void submitTexture(String textureId, Rect2f rect, int tintArgb) {
+        requireBegun();
+        if (textureId == null || rect == null || rect.width() <= 0f || rect.height() <= 0f) {
+            return;
+        }
+        Identifier id = Identifier.tryParse(textureId);
+        if (id == null) {
+            warnTexture(textureId);
+            return;
+        }
+        try {
+            int x = Math.round(rect.x());
+            int y = Math.round(rect.y());
+            int w = Math.max(1, Math.round(rect.width()));
+            int h = Math.max(1, Math.round(rect.height()));
+            // Sampling the full 0..1 UV range (texW/texH == dest size) stretches the whole texture
+            // into rect without needing the real pixel dimensions; pose carries the fit transform.
+            extractor.blit(RenderPipelines.GUI_TEXTURED, id, x, y, 0f, 0f, w, h, w, h,
+                    applyOpacity(tintArgb));
+        } catch (RuntimeException exception) {
+            warnTexture(textureId);
+        }
+    }
+
+    private static void warnTexture(String textureId) {
+        if (WARNED_TEXTURES.add(textureId)) {
+            LOG.warn("[hiore] missing/invalid texture, skipping: {}", textureId);
         }
     }
 

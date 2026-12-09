@@ -57,10 +57,12 @@ class Phase8ItemsTest {
         slot.renderBackground(new RecordingContext());
         assertEquals(1, renderer.submissions);
         assertSame(item, renderer.last);
-        assertEquals(13f, renderer.lastRect.x(), 0.01f);
-        assertEquals(23f, renderer.lastRect.y(), 0.01f);
-        assertEquals(20f, renderer.lastRect.width(), 0.01f);
-        assertEquals(20f / 16f, renderer.lastScale, 0.001f);
+        // E4: item is centred/scaled from actual bounds (26x26), not the slotStyle inner size.
+        // inner = 26 - 2*1px border - 2*1px pad = 22, centred -> x = 10 + (26-22)/2 = 12, y = 20 + 2 = 22.
+        assertEquals(12f, renderer.lastRect.x(), 0.01f);
+        assertEquals(22f, renderer.lastRect.y(), 0.01f);
+        assertEquals(22f, renderer.lastRect.width(), 0.01f);
+        assertEquals(22f / 16f, renderer.lastScale, 0.001f);
     }
 
     @Test

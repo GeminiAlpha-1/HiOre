@@ -1,5 +1,6 @@
 package dev.hiore.components.scene;
 
+import dev.hiore.api.FitPolicy;
 import dev.hiore.api.OreScene;
 import dev.hiore.api.SceneSize;
 import dev.hiore.components.AccordionMode;
@@ -17,6 +18,7 @@ import dev.hiore.components.LiteralText;
 import dev.hiore.components.ModalSize;
 import dev.hiore.components.OreAccordion;
 import dev.hiore.components.OreBadge;
+import dev.hiore.components.OreBox;
 import dev.hiore.components.OreButton;
 import dev.hiore.components.OreChoiceBox;
 import dev.hiore.components.OreContextMenu;
@@ -25,6 +27,7 @@ import dev.hiore.components.OreDropdown;
 import dev.hiore.components.OreEntityPreview;
 import dev.hiore.components.OreFluidSlot;
 import dev.hiore.components.OreIcon;
+import dev.hiore.components.OreIconButton;
 import dev.hiore.components.OreItemGrid;
 import dev.hiore.components.OreItemSlot;
 import dev.hiore.components.OreKeybind;
@@ -90,6 +93,10 @@ public final class SceneBuilder implements OreScene {
     private OreTheme theme = OreTokens.DARK;
     private Space padding = Space.XS;
     private Space gap = Space.XXS;
+    private FitPolicy fitPolicy = FitPolicy.NONE;
+    private float minFitScale = 0.25f;
+    private float maxFitScale = 1.0f;
+    private float fitMargin = 8f;
 
     private SceneBuilder(float width, float height) {
         this.width = width;
@@ -104,6 +111,18 @@ public final class SceneBuilder implements OreScene {
 
     public static SceneBuilder create(SizeToken width, SizeToken height) {
         return new SceneBuilder(width.value(), height.value());
+    }
+
+    /**
+     * Builds a scene with an explicit logical base size (E1). Unlike the {@link SizeToken}
+     * factories this accepts arbitrary positive dimensions (e.g. {@code 800f, 450f}) so a consumer
+     * can target an exact reference canvas.
+     */
+    public static SceneBuilder create(float width, float height) {
+        if (width <= 0f || height <= 0f) {
+            throw new IllegalArgumentException("scene width/height must be > 0");
+        }
+        return new SceneBuilder(width, height);
     }
 
     /**
@@ -128,6 +147,32 @@ public final class SceneBuilder implements OreScene {
         return this;
     }
 
+    public SceneBuilder fitPolicy(FitPolicy policy) {
+        this.fitPolicy = policy == null ? FitPolicy.NONE : policy;
+        return this;
+    }
+
+    public SceneBuilder minFitScale(float minScale) {
+        if (minScale <= 0f) {
+            throw new IllegalArgumentException("minFitScale must be > 0");
+        }
+        this.minFitScale = minScale;
+        return this;
+    }
+
+    public SceneBuilder maxFitScale(float maxScale) {
+        if (maxScale < minFitScale) {
+            throw new IllegalArgumentException("maxFitScale must be >= minFitScale");
+        }
+        this.maxFitScale = maxScale;
+        return this;
+    }
+
+    public SceneBuilder fitMargin(float margin) {
+        this.fitMargin = Math.max(0f, margin);
+        return this;
+    }
+
     public float width() {
         return width;
     }
@@ -141,7 +186,8 @@ public final class SceneBuilder implements OreScene {
     }
 
     public SceneModel build() {
-        return new SceneModel(width, height, theme, padding, gap, entries);
+        return new SceneModel(width, height, theme, padding, gap, entries,
+                fitPolicy, minFitScale, maxFitScale, fitMargin);
     }
 
     @Override
@@ -182,6 +228,14 @@ public final class SceneBuilder implements OreScene {
 
     public SceneBuilder icon(IconKey key, SizeToken size) {
         return add(ctx -> new OreIcon(ctx, key, size));
+    }
+
+    public SceneBuilder iconButton(IconKey key, int size, Runnable action) {
+        return add(ctx -> new OreIconButton(ctx, key, size, action));
+    }
+
+    public SceneBuilder iconButton(String textureId, int size, Runnable action) {
+        return add(ctx -> new OreIconButton(ctx, textureId, size, action));
     }
 
     public SceneBuilder surface(SurfaceVariant variant, SizeToken w, SizeToken h, SceneBuilder content) {
@@ -229,6 +283,20 @@ public final class SceneBuilder implements OreScene {
 
     public SceneBuilder group(LayoutStyle.Direction direction, SceneBuilder content) {
         return group(direction, Space.XS, content);
+    }
+
+    /**
+     * Arbitrary-size, decoration-free layout container (E1). {@code width}/{@code height} may be
+     * {@link Float#NaN} to size automatically from content.
+     */
+    public SceneBuilder box(float width, float height, SceneBuilder content) {
+        SceneModel inner = content.build();
+        return add(ctx -> {
+            OreBox box = new OreBox(ctx);
+            box.style().width(width).height(height);
+            inner.addTo(box, ctx);
+            return box;
+        });
     }
 
     @Override

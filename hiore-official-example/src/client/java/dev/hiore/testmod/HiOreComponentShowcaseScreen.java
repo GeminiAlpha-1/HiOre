@@ -14,6 +14,7 @@ import dev.hiore.adapter262.Fabric26TimeSource;
 import dev.hiore.adapter262.OreFabricScreenHost;
 import dev.hiore.adapter262.OreFonts;
 import dev.hiore.adapter262.OreGuiScale;
+import dev.hiore.adapter262.HiOreScreenRegistry;
 import dev.hiore.components.AccordionMode;
 import dev.hiore.components.BadgeSeverity;
 import dev.hiore.components.ChoiceMode;
@@ -35,6 +36,7 @@ import dev.hiore.components.ModalSize;
 import dev.hiore.components.ModelPreviewMode;
 import dev.hiore.components.OreAccordion;
 import dev.hiore.components.OreBadge;
+import dev.hiore.components.OreBox;
 import dev.hiore.components.OreButton;
 import dev.hiore.components.OreChoiceBox;
 import dev.hiore.components.OreContextMenu;
@@ -43,12 +45,15 @@ import dev.hiore.components.OreDropdown;
 import dev.hiore.components.OreEntityPreview;
 import dev.hiore.components.OreFluidSlot;
 import dev.hiore.components.OreIcon;
+import dev.hiore.components.OreIconButton;
 import dev.hiore.components.OreItemGrid;
 import dev.hiore.components.OreItemSlot;
 import dev.hiore.components.OreKeybind;
 import dev.hiore.components.OreLabel;
 import dev.hiore.components.OreModal;
 import dev.hiore.components.OreModelPreview;
+import dev.hiore.components.OreModSwitcherDrawer;
+import dev.hiore.components.OverlayManager;
 import dev.hiore.components.OrePanelFrame;
 import dev.hiore.components.OreProgressBar;
 import dev.hiore.components.OreScrollPane;
@@ -122,7 +127,9 @@ public final class HiOreComponentShowcaseScreen extends Screen {
             "基础原子", "表单控件", "反馈与文本", "导航控件", "滚动与浮层入口",
             "复合容器", "游戏物品", "游戏实体与面板", "模态宿主",
             "标签页（水平）", "标签页（垂直）", "页面布局模板", "图标点阵", "3D 模型预览",
-            "P47 交互回调", "中文标题字体", "长表单整页滚动", "无绘制分组"
+            "P47 交互回调", "中文标题字体", "长表单整页滚动", "无绘制分组",
+            "E1 定位与容器", "E2 等比自适应", "E3 自定义弹窗", "E4 物品槽增强",
+            "E5 图标按钮", "E6 跨模组切换器"
     };
     private static final int INITIAL_PAGE = Integer.getInteger("hiore.page", 0);
 
@@ -203,6 +210,12 @@ public final class HiOreComponentShowcaseScreen extends Screen {
         pages.add(buildChineseTypography(context));
         pages.add(buildScrollableForm(context));
         pages.add(buildBareGroups(context));
+        pages.add(buildE1Positioning(context));
+        pages.add(buildE2Fit(context));
+        pages.add(buildE3CustomModal(context));
+        pages.add(buildE4ItemSlot(context));
+        pages.add(buildE5IconButton(context));
+        pages.add(buildE6ModSwitcher(context));
         stage.addChild(pages.get(0));
         updatePageLabel();
         if (INITIAL_PAGE > 0) {
@@ -242,7 +255,7 @@ public final class HiOreComponentShowcaseScreen extends Screen {
         OreLabel hint = new OreLabel(context, new LiteralText("Esc 返回 · F8 重开"),
                 TypeRole.CAPTION, LabelOverflow.CLIP, 120);
         hint.style().width(120f);
-        OreBadge badge = new OreBadge(context, new LiteralText("29 widgets"), BadgeSeverity.INFO);
+        OreBadge badge = new OreBadge(context, new LiteralText("32 widgets"), BadgeSeverity.INFO);
         badge.style().width(78f).height(12f);
         header.addChild(title);
         header.addChild(hint);
@@ -944,6 +957,203 @@ public final class HiOreComponentShowcaseScreen extends Screen {
                 "SceneBuilder 等价：group(LayoutStyle.Direction.ROW, Space.MD, "
                         + "SceneBuilder.column().label(...).slider(...))"));
         return page;
+    }
+
+    private Box buildE1Positioning(ComponentContext context) {
+        Box page = newPage(context);
+        Box demo = card(context, page, "E1 OreBox / wrap / 绝对定位",
+                "OreBox 无绘制容器：flex-wrap 折行 + ABSOLUTE 精确定位", 104f);
+        demo.style().direction(LayoutStyle.Direction.COLUMN).alignItems(LayoutStyle.Align.START);
+
+        OreBox wrap = new OreBox(context);
+        wrap.style().width(360f).height(62f)
+                .direction(LayoutStyle.Direction.ROW)
+                .wrap(LayoutStyle.Wrap.WRAP).gap(4f);
+        for (int i = 1; i <= 6; i++) {
+            OreSurface chip = new OreSurface(context, SurfaceVariant.CARD);
+            chip.style().width(110f).height(28f).padding(new Insets(2f, 4f, 2f, 4f));
+            chip.addChild(label(context, "chip " + i, 102f, TypeRole.CAPTION));
+            wrap.addChild(chip);
+        }
+        demo.addChild(wrap);
+
+        // ABSOLUTE demo lives in its own row so the absolutely-positioned chip sits in the empty
+        // right half of that row instead of overlapping the wrapping chips above.
+        OreBox absHost = new OreBox(context);
+        absHost.style().width(360f).height(28f)
+                .direction(LayoutStyle.Direction.ROW).gap(4f);
+        OreSurface normalChip = new OreSurface(context, SurfaceVariant.CARD);
+        normalChip.style().width(110f).height(26f).padding(new Insets(2f, 4f, 2f, 4f));
+        normalChip.addChild(label(context, "常规流式", 102f, TypeRole.CAPTION));
+        absHost.addChild(normalChip);
+        OreBox absolute = new OreBox(context);
+        absolute.style().width(110f).height(26f)
+                .position(LayoutStyle.Position.ABSOLUTE).left(240f).top(1f);
+        OreSurface absChip = new OreSurface(context, SurfaceVariant.WELL);
+        absChip.style().width(110f).height(26f).padding(new Insets(2f, 4f, 2f, 4f));
+        absChip.addChild(label(context, "ABS 定位", 102f, TypeRole.CAPTION));
+        absolute.addChild(absChip);
+        absHost.addChild(absolute);
+        demo.addChild(absHost);
+
+        page.addChild(hint(context,
+                "wrap 折行与 ABSOLUTE 定位由 LayoutStyle 暴露；OreBox 自身不提交任何像素。"));
+        return page;
+    }
+
+    private Box buildE2Fit(ComponentContext context) {
+        Box page = newPage(context);
+        Box demo = card(context, page, "E2 FitPolicy.CONTAIN",
+                "基准画布 448×480 等比缩放到视口并居中留边", 40f);
+        OreButton open = new OreButton(context, ButtonVariant.PRIMARY, ControlSize.MD,
+                new LiteralText("打开等比适配场景"), () ->
+                        Minecraft.getInstance().gui.setScreen(new HiOreFitDemoScreen()));
+        open.style().width(220f);
+        demo.addChild(open);
+        page.addChild(hint(context,
+                "进入后调整窗口大小或切换 GUI scale：整页应等比缩放、居中、按钮命中位置正确。"));
+        return page;
+    }
+
+    private Box buildE3CustomModal(ComponentContext context) {
+        Box page = newPage(context);
+        Box demo = card(context, page, "E3 OreModal 自定义内容",
+                "内嵌任意控件；点内部不关闭，遮罩/×/ESC 关闭", 40f);
+        OreButton open = new OreButton(context, ButtonVariant.PRIMARY, ControlSize.MD,
+                new LiteralText("打开自定义内容弹窗"), () -> openCustomModal(context));
+        open.style().width(220f);
+        demo.addChild(open);
+        page.addChild(hint(context,
+                "弹窗内按钮/文本框可交互且不自动关闭；点遮罩、右上 × 或按 ESC 关闭并触发 onClose。"));
+        return page;
+    }
+
+    private void openCustomModal(ComponentContext context) {
+        if (tree == null) {
+            return;
+        }
+        Box content = new Box(context, LayoutStyle.Direction.COLUMN, 6f);
+        content.style().width(300f).height(140f).padding(new Insets(8f, 8f, 8f, 8f))
+                .alignItems(LayoutStyle.Align.START);
+        OreLabel status = label(context, "点击次数：0", 280f, TypeRole.LABEL);
+        int[] clicks = {0};
+        OreButton click = new OreButton(context, ButtonVariant.SECONDARY, ControlSize.MD,
+                new LiteralText("点我 +1"), () -> {
+                    clicks[0]++;
+                    status.setText(new LiteralText("点击次数：" + clicks[0]));
+                });
+        click.style().width(160f);
+        OreTextField field = new OreTextField(context, InputValidation.TEXT, 32);
+        field.setText("输入文本…");
+        field.style().width(280f);
+        content.addChild(status);
+        content.addChild(click);
+        content.addChild(field);
+        OreModal modal = new OreModal(context, new LiteralText("自定义内容弹窗"), content, 320f, 180f);
+        modal.setOnClose(() -> LOG.info("[hiore] custom modal closed"));
+        tree.overlayManager().push(modal, OverlayManager.Layer.MODAL);
+        modal.setOpen(true);
+    }
+
+    private Box buildE4ItemSlot(ComponentContext context) {
+        Box page = newPage(context);
+        Box demo = card(context, page, "E4 OreItemSlot",
+                "单数显示 + 动态红/绿 ARGB + bounds 居中", 40f);
+        OreItemSlot single = new OreItemSlot(context, SlotStyle.STANDARD_18);
+        single.setItem(new PreviewItem(1, false, 0, 0));
+        single.setShowSingleCount(true);
+        OreItemSlot normal = new OreItemSlot(context, SlotStyle.STANDARD_18);
+        normal.setItem(new PreviewItem(5, false, 0, 0));
+        OreItemSlot red = new OreItemSlot(context, SlotStyle.STANDARD_18);
+        red.setItem(new PreviewItem(3, false, 0, 0));
+        red.setCountArgb(-54999);
+        OreItemSlot green = new OreItemSlot(context, SlotStyle.STANDARD_18);
+        green.setItem(new PreviewItem(8, false, 0, 0));
+        green.setCountArgb(-11740828);
+        OreItemSlot large = new OreItemSlot(context, SlotStyle.LARGE_26);
+        large.setItem(new PreviewItem(2, false, 0, 0));
+        large.style().width(22f).height(22f);
+        demo.addChild(single);
+        demo.addChild(normal);
+        demo.addChild(red);
+        demo.addChild(green);
+        demo.addChild(large);
+        page.addChild(hint(context,
+                "1（单数仍显示）· 5（默认）· 3（红 ARGB）· 8（绿 ARGB）· 22×22 自定义尺寸居中。"));
+        return page;
+    }
+
+    private Box buildE5IconButton(ComponentContext context) {
+        Box page = newPage(context);
+        Box demo = card(context, page, "E5 OreIconButton / OreIcons.MENU",
+                "IconKey 与外部纹理、active 高亮、hitPadding 扩大命中", 52f);
+        int[] clicks = {0};
+        OreLabel status = label(context, "MENU 点击：0", 150f, TypeRole.LABEL);
+        OreIconButton menu = new OreIconButton(context, OreIcons.MENU, 16, () -> {
+            clicks[0]++;
+            status.setText(new LiteralText("MENU 点击：" + clicks[0]));
+        });
+        menu.style().width(24f).height(24f);
+        OreIconButton close = new OreIconButton(context, OreIcons.CLOSE, 16, () -> {
+        }).setActive(true);
+        close.style().width(24f).height(24f);
+        OreIconButton plus = new OreIconButton(context, OreIcons.PLUS, 16, () -> {
+        });
+        plus.style().width(24f).height(24f);
+        OreIconButton texture = new OreIconButton(context,
+                "minecraft:textures/item/apple.png", 16, () -> {
+        });
+        texture.style().width(24f).height(24f);
+        demo.addChild(menu);
+        demo.addChild(close);
+        demo.addChild(plus);
+        demo.addChild(texture);
+        demo.addChild(status);
+        page.addChild(hint(context,
+                "MENU(16×16 汉堡) · CLOSE(active=ACCENT) · PLUS · 外部纹理 apple；点击 MENU 计数。"));
+        return page;
+    }
+
+    private Box buildE6ModSwitcher(ComponentContext context) {
+        Box page = newPage(context);
+        registerDemoScreens();
+        Box demo = card(context, page, "E6 跨模组切换器",
+                "HiOreScreenRegistry + 左侧抽屉（图标/当前项高亮/遮罩关闭）", 40f);
+        OreButton open = new OreButton(context, ButtonVariant.PRIMARY, ControlSize.MD,
+                new LiteralText("打开切换抽屉"), () -> openSwitcher(context));
+        open.style().width(200f);
+        demo.addChild(open);
+        page.addChild(hint(context,
+                "抽屉停靠左侧 160px；当前项左侧强调条；点条目切换、点右侧遮罩/ESC/× 关闭。全局键默认未绑定。"));
+        return page;
+    }
+
+    private void registerDemoScreens() {
+        HiOreScreenRegistry.register(new HiOreScreenRegistry.Entry("hiore:showcase",
+                new LiteralText("组件总览 Showcase"), OreIcons.DOT, null, 0, null,
+                () -> Minecraft.getInstance().gui.setScreen(new HiOreComponentShowcaseScreen())));
+        HiOreScreenRegistry.register(new HiOreScreenRegistry.Entry("hiore:fit",
+                new LiteralText("等比适配演示"), OreIcons.DOT, null, 1, null,
+                () -> Minecraft.getInstance().gui.setScreen(new HiOreFitDemoScreen())));
+        HiOreScreenRegistry.register(new HiOreScreenRegistry.Entry("hiore:scene",
+                new LiteralText("Scene DSL 演示"), OreIcons.DOT, null, 2, null,
+                () -> Minecraft.getInstance().gui.setScreen(new HiOreSceneDemoScreen())));
+    }
+
+    private void openSwitcher(ComponentContext context) {
+        if (tree == null) {
+            return;
+        }
+        String current = "hiore:showcase";
+        List<OreModSwitcherDrawer.Item> items = new ArrayList<>();
+        for (HiOreScreenRegistry.Entry entry : HiOreScreenRegistry.availableEntries()) {
+            items.add(new OreModSwitcherDrawer.Item(entry.id(), entry.title(), entry.icon(),
+                    entry.textureIconId(), entry.id().equals(current)));
+        }
+        OreModSwitcherDrawer drawer = new OreModSwitcherDrawer(context, items,
+                id -> HiOreScreenRegistry.open(id), () -> LOG.info("[hiore] switcher closed"));
+        tree.overlayManager().push(drawer, OverlayManager.Layer.MODAL);
+        drawer.setOpen(true);
     }
 
     private OreLabel label(ComponentContext context, String text, float width, TypeRole role) {

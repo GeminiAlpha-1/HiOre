@@ -61,9 +61,11 @@ public final class ComponentTree {
             if (rootFailures.isEmpty()) {
                 rootFailures.add(new WidgetFailure(root, "layout", throwable));
             }
+            overlayManager.layout(viewport);
             layoutChildrenIndividually(viewport);
             return;
         }
+        overlayManager.layout(viewport);
         collectFocusables(root);
         if (focused != null && focused.isQuarantined()) {
             focused = null;

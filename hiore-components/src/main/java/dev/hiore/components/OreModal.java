@@ -1,35 +1,119 @@
 package dev.hiore.components;
 
+import dev.hiore.components.platform.IInputEvent;
 import dev.hiore.components.platform.IRenderContext;
 import dev.hiore.components.platform.IText;
+import dev.hiore.components.platform.InputEvent;
 import dev.hiore.components.platform.TextMetrics;
 import dev.hiore.core.anim.Easings;
 import dev.hiore.core.geom.Rect2f;
-import dev.hiore.theme.SizeToken;
 import dev.hiore.theme.Border;
 import dev.hiore.theme.ColorRole;
 import dev.hiore.theme.Motion;
+import dev.hiore.theme.SizeToken;
 import dev.hiore.theme.Space;
 import dev.hiore.theme.TypeRole;
 
+/**
+ * Modal dialog. The legacy text mode (title + body + {@link ModalSize}) keeps its original
+ * behaviour. The custom-content mode (E3) embeds an arbitrary {@link OreWidget} routed through an
+ * internal child {@link ComponentTree}, so buttons, text fields, scrollbars and other widgets inside
+ * a modal work without duplicating input logic. Multiple open modals can stack; only the topmost is
+ * interactive and only it is closed by {@link OverlayManager#closeTop()}.
+ */
 public final class OreModal extends OreWidget {
+    private static final float ENTER_SECONDS = Motion.SLOW.millis() / 1000f;
+    private static final float HEADER_HEIGHT = 20f;
+    private static final float CLOSE_ICON = 12f;
+    private static final float CLOSE_HIT = 16f;
+    private static final float CLOSE_INSET_RIGHT = 18f;
+    private static final float CLOSE_INSET_TOP = 2f;
+
     private final IText title;
     private final IText body;
+    private final OreWidget content;
     private final ModalSize modalSize;
+    private final boolean custom;
+    private final float modalWidth;
+    private final float modalHeight;
     private final Rect2f viewport = new Rect2f();
+    private final Rect2f modalRect = new Rect2f();
+    private final Rect2f contentRect = new Rect2f();
+    private final Rect2f closeRect = new Rect2f();
+    private ComponentTree contentTree;
     private boolean open;
     private boolean focusLocked;
     private float age;
-
-    private static final float ENTER_SECONDS = Motion.SLOW.millis() / 1000f;
+    private boolean showHeader = true;
+    private boolean showCloseButton = true;
+    private boolean closeOnBackdropClick = true;
+    private boolean closeHovered;
+    private Runnable onClose;
 
     public OreModal(ComponentContext context, IText title, IText body, ModalSize modalSize) {
         super(context);
         this.title = title;
         this.body = body;
+        this.content = null;
         this.modalSize = modalSize;
-        style().width(modalSize.fullscreen() ? 0f : modalSize.width())
-                .height(modalSize.height());
+        this.custom = false;
+        this.modalWidth = modalSize.fullscreen() ? 0f : modalSize.width();
+        this.modalHeight = modalSize.height();
+        style().width(modalWidth).height(modalHeight);
+    }
+
+    public OreModal(ComponentContext context, IText title, OreWidget content, float width, float height) {
+        super(context);
+        if (content == null) {
+            throw new NullPointerException("content");
+        }
+        if (width <= 0f || height <= 0f) {
+            throw new IllegalArgumentException("modal width/height must be > 0");
+        }
+        this.title = title;
+        this.body = null;
+        this.content = content;
+        this.modalSize = null;
+        this.custom = true;
+        this.modalWidth = width;
+        this.modalHeight = height;
+        this.contentTree = new ComponentTree(content);
+    }
+
+    public OreWidget content() {
+        return content;
+    }
+
+    public float modalWidth() {
+        return modalWidth;
+    }
+
+    public float modalHeight() {
+        return modalHeight;
+    }
+
+    public float headerHeight() {
+        return showHeader ? HEADER_HEIGHT : 0f;
+    }
+
+    public OreModal setShowHeader(boolean show) {
+        this.showHeader = show;
+        return this;
+    }
+
+    public OreModal setShowCloseButton(boolean show) {
+        this.showCloseButton = show;
+        return this;
+    }
+
+    public OreModal setCloseOnBackdropClick(boolean close) {
+        this.closeOnBackdropClick = close;
+        return this;
+    }
+
+    public OreModal setOnClose(Runnable onClose) {
+        this.onClose = onClose;
+        return this;
     }
 
     public boolean isOpen() {
@@ -40,14 +124,29 @@ public final class OreModal extends OreWidget {
         if (open && !this.open) {
             age = 0f;
         }
+        boolean wasOpen = this.open;
         this.open = open;
         focusLocked = open;
+        if (!open && wasOpen && onClose != null) {
+            onClose.run();
+        }
+    }
+
+    public boolean isFocusLocked() {
+        return focusLocked;
+    }
+
+    public void setViewport(Rect2f viewport) {
+        this.viewport.set(viewport);
     }
 
     @Override
     public void update(float deltaSeconds) {
         if (open && age < ENTER_SECONDS) {
             age = Math.min(ENTER_SECONDS, age + deltaSeconds);
+        }
+        if (custom && contentTree != null) {
+            contentTree.update(deltaSeconds);
         }
         super.update(deltaSeconds);
     }
@@ -57,14 +156,6 @@ public final class OreModal extends OreWidget {
             return 0f;
         }
         return Easings.ORE_ENTER.apply(Math.min(1f, age / ENTER_SECONDS));
-    }
-
-    public boolean isFocusLocked() {
-        return focusLocked;
-    }
-
-    public void setViewport(Rect2f viewport) {
-        this.viewport.set(viewport);
     }
 
     private Rect2f area() {
@@ -77,17 +168,180 @@ public final class OreModal extends OreWidget {
                 : Math.min(modalSize.height(), area.height() - Space.LG.value());
     }
 
+    /**
+     * Recomputes the custom modal rectangle from the current viewport and lays out its content tree.
+     * Called by {@link OverlayManager#layout(Rect2f)} every layout pass and once when pushed.
+     */
+    public void layoutContent() {
+        if (!custom) {
+            return;
+        }
+        Rect2f area = area();
+        float gutter = Space.MD.value();
+        float w = Math.min(modalWidth, Math.max(1f, area.width() - gutter));
+        float h = Math.min(modalHeight, Math.max(1f, area.height() - gutter));
+        float mx = Math.round(area.x() + (area.width() - w) * 0.5f);
+        float my = Math.round(area.y() + (area.height() - h) * 0.5f);
+        modalRect.set(mx, my, w, h);
+        float headerH = headerHeight();
+        contentRect.set(mx, my + headerH, w, h - headerH);
+        closeRect.set(mx + w - CLOSE_INSET_RIGHT, my + CLOSE_INSET_TOP, CLOSE_HIT, CLOSE_HIT);
+        if (contentTree != null) {
+            contentTree.layout(contentRect);
+        }
+    }
+
+    /**
+     * Routes a fully-qualified input event to this modal. Always consumes the event (a modal is
+     * exclusive). Used by {@link OverlayManager} only for the topmost open modal.
+     */
+    boolean handleEvent(IInputEvent event) {
+        if (!open) {
+            return false;
+        }
+        if (custom && modalRect.isEmpty()) {
+            layoutContent();
+        }
+        switch (event.kind()) {
+            case POINTER_DOWN -> {
+                pointerDown(event.x(), event.y());
+                return true;
+            }
+            case POINTER_MOVE -> {
+                updateCloseHover(event.x(), event.y());
+                dispatchToContent(event);
+                return true;
+            }
+            case POINTER_UP, WHEEL, KEY_DOWN, KEY_UP, CHAR_TYPED -> {
+                dispatchToContent(event);
+                return true;
+            }
+            default -> {
+                return true;
+            }
+        }
+    }
+
+    private void dispatchToContent(IInputEvent event) {
+        if (contentTree != null) {
+            contentTree.dispatch(event);
+        }
+    }
+
     @Override
     public boolean pointerDown(float x, float y) {
-        if (open && area().contains(x, y)) {
+        if (!open) {
+            return false;
+        }
+        if (custom) {
+            if (modalRect.isEmpty()) {
+                layoutContent();
+            }
+            if (showHeader && showCloseButton && closeRect.contains(x, y)) {
+                setOpen(false);
+                return true;
+            }
+            if (!modalRect.contains(x, y)) {
+                if (closeOnBackdropClick) {
+                    setOpen(false);
+                }
+                return true;
+            }
+            dispatchToContent(new InputEvent(IInputEvent.Kind.POINTER_DOWN, x, y, 0, 0, '\0'));
+            return true;
+        }
+        if (area().contains(x, y)) {
             setOpen(false);
             return true;
         }
         return false;
     }
 
+    private void updateCloseHover(float x, float y) {
+        if (custom) {
+            if (modalRect.isEmpty()) {
+                layoutContent();
+            }
+            closeHovered = showHeader && showCloseButton && closeRect.contains(x, y);
+        }
+    }
+
     @Override
     public void renderBackground(IRenderContext ctx) {
+        if (!custom) {
+            renderLegacyBackground(ctx);
+            return;
+        }
+        float alpha = alpha();
+        if (alpha <= 0f) {
+            return;
+        }
+        if (modalRect.isEmpty()) {
+            layoutContent();
+        }
+        Rect2f area = area();
+        ctx.pushOpacity(alpha);
+        try {
+            fill(ctx, ColorRole.BACKDROP, area.x(), area.y(), area.width(), area.height());
+            fill(ctx, ColorRole.SURFACE_CARD, modalRect.x(), modalRect.y(),
+                    modalRect.width(), modalRect.height());
+            outline(ctx, ColorRole.BORDER_OUTER, modalRect.x(), modalRect.y(),
+                    modalRect.width(), modalRect.height(), Border.HAIRLINE.value());
+            if (showHeader) {
+                float headerH = headerHeight();
+                fill(ctx, ColorRole.SURFACE_RAISED_DEFAULT, modalRect.x(), modalRect.y(),
+                        modalRect.width(), headerH);
+                fill(ctx, ColorRole.BORDER_OUTER, modalRect.x(), modalRect.y() + headerH - Border.HAIRLINE.value(),
+                        modalRect.width(), Border.HAIRLINE.value());
+            }
+        } finally {
+            ctx.popOpacity();
+        }
+    }
+
+    @Override
+    public void renderForeground(IRenderContext ctx) {
+        if (!custom) {
+            renderLegacyForeground(ctx);
+            return;
+        }
+        float alpha = alpha();
+        if (alpha <= 0f) {
+            return;
+        }
+        if (modalRect.isEmpty()) {
+            layoutContent();
+        }
+        ctx.pushOpacity(alpha);
+        try {
+            float headerH = headerHeight();
+            if (showHeader) {
+                TextMetrics metrics = context.textMeasurer().measure(title, TypeRole.BODY, 0f);
+                float ty = textCenterY(modalRect.y(), headerH, metrics);
+                text(ctx, title, modalRect.x() + Space.SM.value(), ty, TypeRole.BODY,
+                        ColorRole.TEXT_PRIMARY);
+                if (showCloseButton) {
+                    float cx = closeRect.x() + (CLOSE_HIT - CLOSE_ICON) * 0.5f;
+                    float cy = closeRect.y() + (CLOSE_HIT - CLOSE_ICON) * 0.5f;
+                    ColorRole closeColor = closeHovered ? ColorRole.TEXT_PRIMARY : ColorRole.ICON_PRIMARY;
+                    icon(ctx, OreIcons.CLOSE, cx, cy, (int) CLOSE_ICON, closeColor);
+                }
+            }
+            if (content != null) {
+                ctx.pushClip(contentRect);
+                try {
+                    content.renderBackground(ctx);
+                    content.renderForeground(ctx);
+                } finally {
+                    ctx.popClip();
+                }
+            }
+        } finally {
+            ctx.popOpacity();
+        }
+    }
+
+    private void renderLegacyBackground(IRenderContext ctx) {
         float alpha = alpha();
         if (alpha <= 0f) {
             return;
@@ -114,8 +368,7 @@ public final class OreModal extends OreWidget {
         }
     }
 
-    @Override
-    public void renderForeground(IRenderContext ctx) {
+    private void renderLegacyForeground(IRenderContext ctx) {
         float alpha = alpha();
         if (alpha <= 0f) {
             return;

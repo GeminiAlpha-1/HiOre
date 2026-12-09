@@ -9,8 +9,9 @@ public final class OreIcons {
     public static final IconKey SEARCH = IconKey.of("hiore:search");
     public static final IconKey DOT = IconKey.of("hiore:dot");
     public static final IconKey PLUS = IconKey.of("hiore:plus");
+    public static final IconKey MENU = IconKey.of("hiore:menu");
 
-    private static final List<IconKey> ALL = List.of(CHECK, CHEVRON_DOWN, CLOSE, SEARCH, DOT, PLUS);
+    private static final List<IconKey> ALL = List.of(CHECK, CHEVRON_DOWN, CLOSE, SEARCH, DOT, PLUS, MENU);
 
     private OreIcons() {
     }

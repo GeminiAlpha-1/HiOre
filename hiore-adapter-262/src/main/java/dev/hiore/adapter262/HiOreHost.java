@@ -2,7 +2,10 @@ package dev.hiore.adapter262;
 
 import dev.hiore.components.ComponentContext;
 import dev.hiore.components.ComponentTree;
-import dev.hiore.components.platform.ITimeSource;
+import dev.hiore.components.OreModSwitcherDrawer;
+import dev.hiore.components.OverlayManager;
+import dev.hiore.components.platform.IInputEvent;
+import dev.hiore.components.platform.InputEvent;
 import dev.hiore.components.scene.SceneInstance;
 import dev.hiore.components.scene.SceneModel;
 import dev.hiore.theme.OreTheme;
@@ -10,6 +13,9 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.gui.screens.Screen;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * One-call host for a {@link SceneModel} (P26-2 / ADR-26). It wires the platform implementations,
@@ -47,19 +53,23 @@ public final class HiOreHost {
     private final float sceneWidth;
     private final float sceneHeight;
     private final SceneTickDriver driver;
+    private final boolean contain;
+    private final ComponentContext context;
     private final HostLifecycle lifecycle = new HostLifecycle();
     private final ScreenHookBinding hooks = new ScreenHookBinding();
 
     private HiOreHost(Screen screen, SceneInstance scene, OreFabricScreenHost fabricHost,
                       Fabric26GameObjectRenderer gameObjects, float sceneWidth, float sceneHeight,
-                      ITimeSource timeSource) {
+                      SceneTickDriver driver, boolean contain, ComponentContext context) {
         this.screen = screen;
         this.scene = scene;
         this.fabricHost = fabricHost;
         this.gameObjects = gameObjects;
         this.sceneWidth = sceneWidth;
         this.sceneHeight = sceneHeight;
-        this.driver = new SceneTickDriver(timeSource, scene::layout, scene::update);
+        this.driver = driver;
+        this.contain = contain;
+        this.context = context;
     }
 
     public static HiOreHost mount(Screen screen, SceneModel scene) {
@@ -108,15 +118,29 @@ public final class HiOreHost {
                 .setResourceProvider(new Fabric26ResourceProvider(theme));
         SceneInstance instance = scene.instantiate(context);
         ComponentTree tree = instance.tree();
+        boolean contain = scene.fitPolicy() == dev.hiore.api.FitPolicy.CONTAIN;
+        SceneTickDriver driver = new SceneTickDriver(timeSource, instance::layout, instance::update,
+                scene.fitPolicy(), scene.minFitScale(), scene.maxFitScale(), scene.fitMargin());
         OreFabricScreenHost fabricHost = new OreFabricScreenHost(screen, theme, textSource,
                 (ctx, layer, tickDelta) -> {
-                    if (layer == OreFabricScreenHost.RenderLayer.FOREGROUND) {
+                    if (layer != OreFabricScreenHost.RenderLayer.FOREGROUND) {
+                        return;
+                    }
+                    if (contain) {
+                        ctx.pushTransform(driver.offsetX(), driver.offsetY(), driver.scale());
+                        try {
+                            tree.renderBackground(ctx);
+                            tree.renderForeground(ctx);
+                        } finally {
+                            ctx.popTransform();
+                        }
+                    } else {
                         tree.renderBackground(ctx);
                         tree.renderForeground(ctx);
                     }
-                }, event -> tree.dispatch(event), gameObjects);
+                }, event -> dispatchInput(tree, event, driver, contain), gameObjects);
         HiOreHost host = new HiOreHost(screen, instance, fabricHost, gameObjects,
-                scene.width(), scene.height(), timeSource);
+                scene.width(), scene.height(), driver, contain, context);
         MOUNTED.addIfAbsent(screen, host);
         host.lifecycle.mount();
         host.bindScreenHooks();
@@ -128,6 +152,24 @@ public final class HiOreHost {
 
     public SceneInstance scene() {
         return scene;
+    }
+
+    /**
+     * One-line helper that opens the cross-mod switcher drawer on this scene (E6). It reads the
+     * registry's currently available entries, marks {@code currentId} as the active item, and routes
+     * selection back through {@link HiOreScreenRegistry#open(String)}.
+     */
+    public void openModSwitcher(String currentId) {
+        List<OreModSwitcherDrawer.Item> items = new ArrayList<>();
+        for (HiOreScreenRegistry.Entry entry : HiOreScreenRegistry.availableEntries()) {
+            items.add(new OreModSwitcherDrawer.Item(entry.id(), entry.title(), entry.icon(),
+                    entry.textureIconId(), entry.id().equals(currentId)));
+        }
+        OreModSwitcherDrawer drawer = new OreModSwitcherDrawer(context, items,
+                id -> HiOreScreenRegistry.open(id), () -> {
+                });
+        scene.tree().overlayManager().push(drawer, OverlayManager.Layer.MODAL);
+        drawer.setOpen(true);
     }
 
     public boolean isMounted() {
@@ -174,5 +216,32 @@ public final class HiOreHost {
             return;
         }
         driver.tick(OreGuiScale.width(), OreGuiScale.height(), sceneWidth, sceneHeight);
+        if (contain) {
+            gameObjects.setFitTransform(driver.offsetX(), driver.offsetY(), driver.scale());
+        } else {
+            gameObjects.setFitTransform(0f, 0f, 1f);
+        }
+    }
+
+    /**
+     * Dispatches an input event to the tree. In {@link dev.hiore.api.FitPolicy#CONTAIN} mode the
+     * pointer/wheel coordinates are mapped from screen space back into the scene's base coordinates
+     * so hit-testing matches the scaled render; keyboard/char events pass through unchanged (E2).
+     */
+    private static boolean dispatchInput(ComponentTree tree, IInputEvent event,
+                                         SceneTickDriver driver, boolean contain) {
+        if (!contain || event == null) {
+            return tree.dispatch(event);
+        }
+        return switch (event.kind()) {
+            case POINTER_DOWN, POINTER_MOVE, POINTER_UP, WHEEL -> {
+                float scale = driver.scale();
+                float sceneX = (event.x() - driver.offsetX()) / scale;
+                float sceneY = (event.y() - driver.offsetY()) / scale;
+                yield tree.dispatch(new InputEvent(event.kind(), sceneX, sceneY, event.code(),
+                        event.modifiers(), event.character()));
+            }
+            default -> tree.dispatch(event);
+        };
     }
 }

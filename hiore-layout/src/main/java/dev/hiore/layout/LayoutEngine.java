@@ -8,8 +8,11 @@ import dev.vfyjxf.taffy.style.AlignContent;
 import dev.vfyjxf.taffy.style.AlignItems;
 import dev.vfyjxf.taffy.style.AvailableSpace;
 import dev.vfyjxf.taffy.style.FlexDirection;
+import dev.vfyjxf.taffy.style.FlexWrap;
 import dev.vfyjxf.taffy.style.LengthPercentage;
+import dev.vfyjxf.taffy.style.LengthPercentageAuto;
 import dev.vfyjxf.taffy.style.TaffyDimension;
+import dev.vfyjxf.taffy.style.TaffyPosition;
 import dev.vfyjxf.taffy.style.TaffyStyle;
 import dev.vfyjxf.taffy.tree.Layout;
 import dev.vfyjxf.taffy.tree.NodeId;
@@ -177,9 +180,30 @@ public final class LayoutEngine {
                 LengthPercentage.length(source.columnGap()),
                 LengthPercentage.length(source.rowGap()));
         style.flexGrow = source.flexGrow();
+        style.flexShrink = source.flexShrink();
+        style.position = source.position() == LayoutStyle.Position.ABSOLUTE
+                ? TaffyPosition.ABSOLUTE : TaffyPosition.RELATIVE;
+        style.flexWrap = source.wrap() == LayoutStyle.Wrap.WRAP
+                ? FlexWrap.WRAP : FlexWrap.NO_WRAP;
+        style.maxSize = TaffySize.of(dimension(source.maxWidth()), dimension(source.maxHeight()));
+        style.inset = TaffyRect.of(
+                autoLength(source.insetLeft()),
+                autoLength(source.insetRight()),
+                autoLength(source.insetTop()),
+                autoLength(source.insetBottom()));
+        Insets margin = source.margin();
+        style.margin = TaffyRect.of(
+                LengthPercentageAuto.length(margin.left()),
+                LengthPercentageAuto.length(margin.right()),
+                LengthPercentageAuto.length(margin.top()),
+                LengthPercentageAuto.length(margin.bottom()));
         style.alignItems = alignItems(source.alignItems());
         style.justifyContent = justifyContent(source.justifyContent());
         return style;
+    }
+
+    private static LengthPercentageAuto autoLength(float value) {
+        return Float.isNaN(value) ? LengthPercentageAuto.auto() : LengthPercentageAuto.length(value);
     }
 
     private static TaffyDimension dimension(float value) {
