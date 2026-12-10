@@ -97,6 +97,7 @@ public final class SceneBuilder implements OreScene {
     private float minFitScale = 0.25f;
     private float maxFitScale = 1.0f;
     private float fitMargin = 8f;
+    private int preferredGuiScale;
 
     private SceneBuilder(float width, float height) {
         this.width = width;
@@ -173,6 +174,19 @@ public final class SceneBuilder implements OreScene {
         return this;
     }
 
+    /**
+     * Pins the GUI scale for this scene only (issue 3). {@code 0} (default) follows the vanilla
+     * scale or the process-wide {@code OreGuiScale.setOverride}; a positive value makes the adapter
+     * host render, hit-test and lay out at that scale without affecting other screens.
+     */
+    public SceneBuilder preferredGuiScale(int scale) {
+        if (scale < 0) {
+            throw new IllegalArgumentException("preferredGuiScale must be >= 0");
+        }
+        this.preferredGuiScale = scale;
+        return this;
+    }
+
     public float width() {
         return width;
     }
@@ -187,7 +201,7 @@ public final class SceneBuilder implements OreScene {
 
     public SceneModel build() {
         return new SceneModel(width, height, theme, padding, gap, entries,
-                fitPolicy, minFitScale, maxFitScale, fitMargin);
+                fitPolicy, minFitScale, maxFitScale, fitMargin, preferredGuiScale);
     }
 
     @Override

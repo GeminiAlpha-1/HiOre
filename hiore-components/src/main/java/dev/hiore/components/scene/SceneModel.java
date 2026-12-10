@@ -33,6 +33,7 @@ public final class SceneModel {
     private final float minFitScale;
     private final float maxFitScale;
     private final float fitMargin;
+    private final int preferredGuiScale;
 
     /**
      * Builds a scene directly without {@link SceneBuilder}, for advanced composition where the
@@ -43,19 +44,19 @@ public final class SceneModel {
     public SceneModel(SizeToken width, SizeToken height, OreTheme theme, Space padding, Space gap,
                       List<IWidgetFactory<? extends OreWidget>> entries) {
         this(width.value(), height.value(), theme, padding, gap, entries,
-                FitPolicy.NONE, 0.25f, 1f, 8f);
+                FitPolicy.NONE, 0.25f, 1f, 8f, 0);
     }
 
     // Float-dimension constructor stays package-private: ArchUnit forbids public constructors with
     // bare float dimensions (P26-6/铁律二). Wide scenes use SizeToken.SCENE_WIDE / SCENE_EXTRA_WIDE.
     SceneModel(float width, float height, OreTheme theme, Space padding, Space gap,
                List<IWidgetFactory<? extends OreWidget>> entries) {
-        this(width, height, theme, padding, gap, entries, FitPolicy.NONE, 0.25f, 1f, 8f);
+        this(width, height, theme, padding, gap, entries, FitPolicy.NONE, 0.25f, 1f, 8f, 0);
     }
 
     SceneModel(float width, float height, OreTheme theme, Space padding, Space gap,
                List<IWidgetFactory<? extends OreWidget>> entries, FitPolicy fitPolicy,
-               float minFitScale, float maxFitScale, float fitMargin) {
+               float minFitScale, float maxFitScale, float fitMargin, int preferredGuiScale) {
         this.width = width;
         this.height = height;
         this.theme = Objects.requireNonNull(theme, "theme");
@@ -66,6 +67,7 @@ public final class SceneModel {
         this.minFitScale = minFitScale;
         this.maxFitScale = maxFitScale;
         this.fitMargin = fitMargin;
+        this.preferredGuiScale = preferredGuiScale;
     }
 
     public float width() {
@@ -102,6 +104,14 @@ public final class SceneModel {
 
     public float fitMargin() {
         return fitMargin;
+    }
+
+    /**
+     * Per-screen GUI scale pinned by the adapter host; {@code 0} follows the vanilla/global scale
+     * (issue 3). Purely declarative here — the components module never reads Minecraft state.
+     */
+    public int preferredGuiScale() {
+        return preferredGuiScale;
     }
 
     public int widgetCount() {

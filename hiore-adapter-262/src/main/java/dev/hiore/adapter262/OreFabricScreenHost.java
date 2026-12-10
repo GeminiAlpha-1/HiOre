@@ -44,7 +44,9 @@ public final class OreFabricScreenHost implements IScreenHost {
     private final RenderCallback callback;
     private final IInputSink inputSink;
     private final Fabric26GameObjectRenderer gameObjectRenderer;
+    private final PassivePointerTracker pointerTracker = new PassivePointerTracker();
     private Fabric26InputBridge inputBridge;
+    private int preferredGuiScale;
     private boolean attached;
     private boolean pendingRebind;
 
@@ -73,13 +75,29 @@ public final class OreFabricScreenHost implements IScreenHost {
 
     private void bindScreenEvents() {
         ScreenEvents.afterBackground(screen).register((s, extractor, mouseX, mouseY, tickDelta) ->
-                render(extractor, RenderLayer.BACKGROUND, tickDelta));
+                render(extractor, RenderLayer.BACKGROUND, tickDelta, mouseX, mouseY));
         ScreenEvents.afterForeground(screen).register((s, extractor, mouseX, mouseY, tickDelta) ->
-                render(extractor, RenderLayer.FOREGROUND, tickDelta));
+                render(extractor, RenderLayer.FOREGROUND, tickDelta, mouseX, mouseY));
         if (inputBridge != null) {
             inputBridge.stop();
         }
-        inputBridge = new Fabric26InputBridge(screen, inputSink);
+        pointerTracker.reset();
+        inputBridge = new Fabric26InputBridge(screen, inputSink, preferredGuiScale);
+    }
+
+    /**
+     * Pins this screen's GUI scale without touching the process-wide {@link OreGuiScale#setOverride}
+     * (issue 3). {@code 0} follows the vanilla/global scale; can be called before or after
+     * {@link #attach()} because the input bridge updates its conversion immediately.
+     */
+    public void setPreferredGuiScale(int scale) {
+        if (scale < OreGuiScale.SYNC) {
+            throw new IllegalArgumentException("preferredGuiScale must be >= 0");
+        }
+        preferredGuiScale = scale;
+        if (inputBridge != null) {
+            inputBridge.setGuiScale(scale);
+        }
     }
 
     @Override
@@ -98,20 +116,45 @@ public final class OreFabricScreenHost implements IScreenHost {
         return attached;
     }
 
-    private void render(GuiGraphicsExtractor extractor, RenderLayer layer, float tickDelta) {
+    private void render(GuiGraphicsExtractor extractor, RenderLayer layer, float tickDelta,
+                        int mouseX, int mouseY) {
         if (!attached) {
             return;
         }
         Fabric26RenderContext context = new Fabric26RenderContext(extractor, theme, textSource,
                 gameObjectRenderer);
         context.setPartialTick(tickDelta);
+
+        int previousScale = OreGuiScale.pushScope(preferredGuiScale);
         try {
+            if (layer == RenderLayer.BACKGROUND) {
+                dispatchPassivePointer(mouseX, mouseY);
+            }
             context.begin();
             callback.render(context, layer, tickDelta);
         } catch (Throwable throwable) {
             LOG.error("[hiore] render callback failed", throwable);
         } finally {
-            context.end();
+            try {
+                context.end();
+            } finally {
+                OreGuiScale.popScope(previousScale);
+            }
+        }
+    }
+
+    /**
+     * Keeps hover state in sync while no button is held. Vanilla only reports drag moves, so
+     * without this the last hovered widget stays highlighted after the pointer leaves (issue 19).
+     */
+    private void dispatchPassivePointer(int mouseX, int mouseY) {
+        Fabric26InputBridge bridge = inputBridge;
+        if (bridge == null) {
+            return;
+        }
+        boolean refresh = bridge.consumePointerRefresh();
+        if (pointerTracker.shouldDispatch(mouseX, mouseY, bridge.isPointerDown(), refresh)) {
+            bridge.forwardPointerMove(mouseX, mouseY);
         }
     }
 

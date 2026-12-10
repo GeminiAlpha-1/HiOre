@@ -29,6 +29,22 @@ class OreButtonTransitionTest {
     }
 
     @Test
+    void initiallyDisabledButtonStartsOnDisabledColourWithoutFlash() {
+        ComponentContext context = TestFixtures.context();
+        OreButton button = button(context);
+        button.setEnabled(false);
+        ColorRole disabledRole = context.theme().state(ButtonVariant.PRIMARY,
+                ControlState.DISABLED).background();
+
+        button.update(0f);
+        assertEquals(OreTokens.DARK.color(disabledRole), button.color(disabledRole),
+                "first frame must snap to DISABLED instead of blending from DEFAULT");
+
+        button.update(0.02f);
+        assertEquals(OreTokens.DARK.color(disabledRole), button.color(disabledRole));
+    }
+
+    @Test
     void pressedColorAndOffsetAreImmediate() {
         ComponentContext context = TestFixtures.context();
         OreButton button = button(context);

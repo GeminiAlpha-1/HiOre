@@ -9,52 +9,68 @@ import net.minecraft.client.gui.screens.Screen;
 
 public final class Fabric26InputBridge {
     private final IInputSink sink;
+    private int guiScale;
     private boolean active = true;
+    private boolean pointerDown;
+    private boolean pointerRefresh;
 
     Fabric26InputBridge(IInputSink sink) {
         if (sink == null) {
             throw new NullPointerException("sink");
         }
         this.sink = sink;
+        this.guiScale = OreGuiScale.SYNC;
     }
 
-    public Fabric26InputBridge(Screen screen, IInputSink sink) {
-        this(sink);
+    /**
+     * @param guiScale per-screen scale pinned by the host, or {@link OreGuiScale#SYNC} to follow the
+     *                 process-wide scale (issue 3). Pointer coordinates are converted inside this
+     *                 scope so hit-testing matches the host's render scale.
+     */
+    public Fabric26InputBridge(Screen screen, IInputSink sink, int guiScale) {
+        if (sink == null) {
+            throw new NullPointerException("sink");
+        }
         if (screen == null) {
             throw new NullPointerException("screen");
         }
+        this.sink = sink;
+        this.guiScale = Math.max(OreGuiScale.SYNC, guiScale);
         ScreenMouseEvents.afterMouseClick(screen).register((s, event, handled) -> {
             if (!active) {
                 return false;
             }
-            sink.accept(new InputEvent(IInputEvent.Kind.POINTER_DOWN,
-                    OreGuiScale.toOreX((float) event.x()), OreGuiScale.toOreY((float) event.y()), event.button(), event.modifiers(), '\0'));
+            pointerDown = true;
+            dispatchPointer(IInputEvent.Kind.POINTER_DOWN, event.x(), event.y(),
+                    event.button(), event.modifiers());
             return false;
         });
         ScreenMouseEvents.afterMouseRelease(screen).register((s, event, handled) -> {
             if (!active) {
                 return false;
             }
-            sink.accept(new InputEvent(IInputEvent.Kind.POINTER_UP,
-                    OreGuiScale.toOreX((float) event.x()), OreGuiScale.toOreY((float) event.y()), event.button(), event.modifiers(), '\0'));
+            pointerDown = false;
+            pointerRefresh = true;
+            dispatchPointer(IInputEvent.Kind.POINTER_UP, event.x(), event.y(),
+                    event.button(), event.modifiers());
             return false;
         });
         ScreenMouseEvents.afterMouseDrag(screen).register((s, event, deltaX, deltaY, handled) -> {
             if (!active) {
                 return false;
             }
-            sink.accept(new InputEvent(IInputEvent.Kind.POINTER_MOVE,
-                    OreGuiScale.toOreX((float) event.x()), OreGuiScale.toOreY((float) event.y()), event.button(), event.modifiers(), '\0'));
+            dispatchPointer(IInputEvent.Kind.POINTER_MOVE, event.x(), event.y(),
+                    event.button(), event.modifiers());
             return false;
         });
-        ScreenMouseEvents.afterMouseScroll(screen).register((s, mouseX, mouseY, scrollX, scrollY, handled) -> {
-            if (!active) {
-                return false;
-            }
-            sink.accept(new InputEvent(IInputEvent.Kind.WHEEL,
-                    OreGuiScale.toOreX((float) mouseX), OreGuiScale.toOreY((float) mouseY), wheelDelta(scrollY), 0, 0));
-            return false;
-        });
+        ScreenMouseEvents.afterMouseScroll(screen).register(
+                (s, mouseX, mouseY, scrollX, scrollY, handled) -> {
+                    if (!active) {
+                        return false;
+                    }
+                    dispatchPointer(IInputEvent.Kind.WHEEL, mouseX, mouseY, wheelDelta(scrollY), 0);
+                    return false;
+                });
         ScreenKeyboardEvents.afterKeyPress(screen).register((s, event) -> {
             if (active) {
                 sink.accept(new InputEvent(IInputEvent.Kind.KEY_DOWN, 0f, 0f,
@@ -73,6 +89,44 @@ public final class Fabric26InputBridge {
                         event.codepoint(), 0, event.codepoint()));
             }
         });
+    }
+
+    /**
+     * Forwards a passive move synthesized by the screen host for hover updates. Goes through the
+     * same scale conversion as drag moves so hit-testing stays consistent (issue 19).
+     */
+    void forwardPointerMove(float x, float y) {
+        if (active) {
+            dispatchPointer(IInputEvent.Kind.POINTER_MOVE, x, y, 0, 0);
+        }
+    }
+
+    void setGuiScale(int scale) {
+        this.guiScale = Math.max(OreGuiScale.SYNC, scale);
+    }
+
+    boolean isPointerDown() {
+        return pointerDown;
+    }
+
+    /**
+     * One-shot refresh requested after a release: hover may have been parked during the drag, so
+     * the host must re-resolve it even if the pointer did not move afterwards (issue 19).
+     */
+    boolean consumePointerRefresh() {
+        boolean refresh = pointerRefresh;
+        pointerRefresh = false;
+        return refresh;
+    }
+
+    private void dispatchPointer(IInputEvent.Kind kind, double x, double y, int code, int modifiers) {
+        int previous = OreGuiScale.pushScope(guiScale);
+        try {
+            sink.accept(new InputEvent(kind, OreGuiScale.toOreX((float) x),
+                    OreGuiScale.toOreY((float) y), code, modifiers, '\0'));
+        } finally {
+            OreGuiScale.popScope(previous);
+        }
     }
 
     public void stop() {

@@ -15,6 +15,7 @@ public abstract class OreInteractive extends OreWidget {
     private boolean pressed;
     private boolean focused;
     private boolean focusRingVisible;
+    private boolean updated;
     private ControlState transitionFrom = ControlState.DEFAULT;
     private ControlState lastState = ControlState.DEFAULT;
     private float transitionElapsed;
@@ -67,6 +68,7 @@ public abstract class OreInteractive extends OreWidget {
             transitionElapsed = Math.min(transitionDuration, transitionElapsed + deltaSeconds);
         }
         super.update(deltaSeconds);
+        updated = true;
     }
 
     /**
@@ -93,6 +95,14 @@ public abstract class OreInteractive extends OreWidget {
         if (!enabled) {
             hovered = false;
             pressed = false;
+        }
+        // A control configured before its first update must start settled in its real state,
+        // otherwise an initially disabled control flashes DEFAULT for Motion.FAST (issue 7).
+        if (!updated) {
+            lastState = state();
+            transitionFrom = lastState;
+            transitionDuration = 0f;
+            transitionElapsed = 0f;
         }
     }
 

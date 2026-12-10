@@ -17,6 +17,8 @@ public final class OreGuiScale {
     private static final int FALLBACK_MAX = 5;
     private static final Logger LOG = LoggerFactory.getLogger("hiore-adapter");
 
+    private static final ThreadLocal<Integer> SCOPED = new ThreadLocal<>();
+
     private static int override;
     private static int maxCap = -1;
 
@@ -31,13 +33,46 @@ public final class OreGuiScale {
         override = Math.max(0, scale);
     }
 
+    /**
+     * Scopes the GUI scale to the calling thread for one screen host. {@code 0} restores the
+     * process-wide scale (override or vanilla), so a host can pin its own scale without touching
+     * {@link #setOverride(int)} for other screens (issue 3). Returns the previous scoped value;
+     * pass it to {@link #popScope(int)} to support nesting (e.g. input dispatch inside a render pass).
+     */
+    public static int pushScope(int scale) {
+        int previous = scope();
+        if (scale > SYNC) {
+            SCOPED.set(scale);
+        } else {
+            SCOPED.remove();
+        }
+        return previous;
+    }
+
+    public static void popScope(int previous) {
+        if (previous > SYNC) {
+            SCOPED.set(previous);
+        } else {
+            SCOPED.remove();
+        }
+    }
+
+    /** Scoped scale for the current thread, or {@link #SYNC} when none was pushed. */
+    static int scope() {
+        Integer scoped = SCOPED.get();
+        return scoped == null ? SYNC : scoped;
+    }
+
     public static int minecraftScale() {
         return Math.max(1, Minecraft.getInstance().getWindow().getGuiScale());
     }
 
     public static int scale() {
-        int mc = minecraftScale();
-        return override > 0 ? override : mc;
+        int scoped = scope();
+        if (scoped > SYNC) {
+            return scoped;
+        }
+        return override > 0 ? override : minecraftScale();
     }
 
     public static int width() {

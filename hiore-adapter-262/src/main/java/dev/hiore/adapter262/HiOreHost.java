@@ -55,13 +55,15 @@ public final class HiOreHost {
     private final float sceneHeight;
     private final SceneTickDriver driver;
     private final boolean contain;
+    private final int preferredGuiScale;
     private final ComponentContext context;
     private final HostLifecycle lifecycle = new HostLifecycle();
     private final ScreenHookBinding hooks = new ScreenHookBinding();
 
     private HiOreHost(Screen screen, SceneInstance scene, OreFabricScreenHost fabricHost,
                       Fabric26GameObjectRenderer gameObjects, float sceneWidth, float sceneHeight,
-                      SceneTickDriver driver, boolean contain, ComponentContext context) {
+                      SceneTickDriver driver, boolean contain, int preferredGuiScale,
+                      ComponentContext context) {
         this.screen = screen;
         this.scene = scene;
         this.fabricHost = fabricHost;
@@ -70,6 +72,7 @@ public final class HiOreHost {
         this.sceneHeight = sceneHeight;
         this.driver = driver;
         this.contain = contain;
+        this.preferredGuiScale = preferredGuiScale;
         this.context = context;
     }
 
@@ -120,6 +123,7 @@ public final class HiOreHost {
         SceneInstance instance = scene.instantiate(context);
         ComponentTree tree = instance.tree();
         boolean contain = scene.fitPolicy() == dev.hiore.api.FitPolicy.CONTAIN;
+        int preferredGuiScale = scene.preferredGuiScale();
         SceneTickDriver driver = new SceneTickDriver(timeSource, instance::layout, instance::update,
                 scene.fitPolicy(), scene.minFitScale(), scene.maxFitScale(), scene.fitMargin());
         OreFabricScreenHost fabricHost = new OreFabricScreenHost(screen, theme, textSource,
@@ -140,8 +144,9 @@ public final class HiOreHost {
                         tree.renderForeground(ctx);
                     }
                 }, event -> dispatchInput(tree, event, driver, contain), gameObjects);
+        fabricHost.setPreferredGuiScale(preferredGuiScale);
         HiOreHost host = new HiOreHost(screen, instance, fabricHost, gameObjects,
-                scene.width(), scene.height(), driver, contain, context);
+                scene.width(), scene.height(), driver, contain, preferredGuiScale, context);
         MOUNTED.addIfAbsent(screen, host);
         host.lifecycle.mount();
         host.bindScreenHooks();
@@ -225,7 +230,12 @@ public final class HiOreHost {
         if (!lifecycle.isMounted()) {
             return;
         }
-        driver.tick(OreGuiScale.width(), OreGuiScale.height(), sceneWidth, sceneHeight);
+        int previousScale = OreGuiScale.pushScope(preferredGuiScale);
+        try {
+            driver.tick(OreGuiScale.width(), OreGuiScale.height(), sceneWidth, sceneHeight);
+        } finally {
+            OreGuiScale.popScope(previousScale);
+        }
         if (contain) {
             gameObjects.setFitTransform(driver.offsetX(), driver.offsetY(), driver.scale());
         } else {
