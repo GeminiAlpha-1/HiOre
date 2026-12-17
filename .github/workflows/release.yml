@@ -46,7 +46,7 @@ jobs:
           - 优化帧更新顺序与文本缓存，加入独立 jar 消费和发布检查。
 
           将 hiore 前置包放入 mods。可选的 HiOreOfficialExample 示例包需要与前置包一起安装。
-          [接入与更新说明](https://github.com/GeminiAlpha-1/HiOre/wiki/Versioning)
+          [接入与更新说明](https://github.com/McooServers/HiOre/wiki/Versioning)
           NOTES
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/*.jar --clobber
