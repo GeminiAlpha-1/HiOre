@@ -3,6 +3,8 @@ package dev.hiore.components.scene;
 import dev.hiore.api.FitPolicy;
 import dev.hiore.components.ComponentContext;
 import dev.hiore.components.ComponentTree;
+import dev.hiore.components.OreModal;
+import dev.hiore.components.OverlayManager;
 import dev.hiore.components.OreSurface;
 import dev.hiore.components.OreWidget;
 import dev.hiore.components.SurfaceVariant;
@@ -126,7 +128,22 @@ public final class SceneModel {
                 .padding(new Insets(p, p, p, p)).gap(gap.value());
         buildChildren(root, context);
         ComponentTree tree = new ComponentTree(root);
+        mountModals(root, tree.overlayManager());
         return new SceneInstance(root, tree);
+    }
+
+    // Preserve declaration order across nested groups without laying out or painting modals twice.
+    private static void mountModals(OreWidget parent, OverlayManager overlays) {
+        List<OreWidget> children = parent.children();
+        for (int i = 0; i < children.size();) {
+            OreWidget child = children.get(i);
+            if (child instanceof OreModal modal && modal.isOpen() && parent.removeChild(child)) {
+                overlays.push(modal, OverlayManager.Layer.MODAL);
+            } else {
+                mountModals(child, overlays);
+                i++;
+            }
+        }
     }
 
     void addTo(OreWidget parent, ComponentContext context) {

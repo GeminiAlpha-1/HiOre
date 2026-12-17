@@ -1,5 +1,10 @@
 package dev.hiore.adapter262;
 
+import dev.hiore.core.geom.Rect2f;
+import net.minecraft.client.gui.GuiGraphicsExtractor.ScissorStack;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import org.joml.Matrix3x2fc;
+
 final class RenderStack {
     static final int MAX_DEPTH = 8;
 
@@ -16,7 +21,10 @@ final class RenderStack {
         opacity = 1f;
     }
 
-    void end() {
+    void end(ScissorStack scissors) {
+        while (clipDepth > 0) {
+            popClip(scissors);
+        }
         transformDepth = 0;
         clipDepth = 0;
         opacityDepth = 0;
@@ -46,17 +54,24 @@ final class RenderStack {
         transformDepth--;
     }
 
-    void pushClip() {
+    void pushClip(ScissorStack scissors, Matrix3x2fc pose, Rect2f rect) {
         if (clipDepth >= MAX_DEPTH) {
             throw new IllegalStateException("clip stack overflow");
         }
+        // Match GuiGraphicsExtractor.enableScissor. Vanilla intersects in screen space,
+        // including any pre-existing host clip, even when the pose changes between levels.
+        int x = Math.round(rect.x());
+        int y = Math.round(rect.y());
+        scissors.push(new ScreenRectangle(x, y, Math.round(rect.right()) - x,
+                Math.round(rect.bottom()) - y).transformAxisAligned(pose));
         clipDepth++;
     }
 
-    void popClip() {
+    void popClip(ScissorStack scissors) {
         if (clipDepth <= 0) {
             throw new IllegalStateException("clip stack underflow");
         }
+        scissors.pop();
         clipDepth--;
     }
 

@@ -143,11 +143,6 @@ public final class ComponentTree {
         if (event == null) {
             return false;
         }
-        if (event.kind() == IInputEvent.Kind.KEY_DOWN && event.code() == KeyCodes.ESCAPE) {
-            if (overlayManager.closeTop()) {
-                return true;
-            }
-        }
         if (overlayManager.dispatch(event)) {
             return true;
         }
@@ -436,6 +431,9 @@ public final class ComponentTree {
     }
 
     private void collectFailures(OreWidget widget, List<WidgetFailure> failures) {
+        if (widget instanceof OreVirtualList<?> list) {
+            list.collectRowFailures(failures);
+        }
         if (widget.failure() != null) {
             failures.add(widget.failure());
         }

@@ -28,6 +28,8 @@ public final class OreVirtualList<T> extends OreWidget {
     private final List<T> items;
     private final VirtualRowFactory<T> factory;
     private final Map<Integer, OreWidget> cache = new HashMap<>();
+    // Failed slots retain their height and stay disabled across eviction until setItems.
+    private final Map<Integer, WidgetFailure> rowFailures = new HashMap<>();
     private final List<OreWidget> rows = new ArrayList<>();
     private final LayoutEngine rowEngine = new LayoutEngine();
     private float[] heights = new float[0];
@@ -79,6 +81,7 @@ public final class OreVirtualList<T> extends OreWidget {
     }
 
     public void setItems(List<T> next) {
+        rowFailures.clear();
         items.clear();
         items.addAll(next);
         cache.clear();
@@ -113,34 +116,64 @@ public final class OreVirtualList<T> extends OreWidget {
         if (policy == RowHeightPolicy.ESTIMATED) {
             for (int i = 0; i < rows.size(); i++) {
                 OreWidget row = rows.get(i);
-                if (row.layoutNode().style().width() != width) {
-                    row.layoutNode().style().width(width);
+                if (row == null || row.isQuarantined()) {
+                    continue;
                 }
-                measureRow(firstIndex + i, rowEngine.measureHeight(width));
+                try {
+                    if (row.layoutNode().style().width() != width) {
+                        row.layoutNode().style().width(width);
+                    }
+                    measureRow(firstIndex + i, rowEngine.measureHeight(width));
+                } catch (Throwable throwable) {
+                    failRow(firstIndex + i, row, "measure", throwable);
+                }
             }
         }
         for (int i = 0; i < rows.size(); i++) {
             int index = firstIndex + i;
             OreWidget row = rows.get(i);
-            float top = bounds().y() + offsets[index] - scroll;
-            row.layoutNode().frame().set(bounds().x() + BORDER, top, width, rowHeightAt(index));
-            row.syncFrames();
+            if (row == null || row.isQuarantined()) {
+                continue;
+            }
+            try {
+                float top = bounds().y() + offsets[index] - scroll;
+                row.layoutNode().frame().set(bounds().x() + BORDER, top, width, rowHeightAt(index));
+                row.syncFrames();
+            } catch (Throwable throwable) {
+                failRow(firstIndex + i, row, "layout", throwable);
+            }
         }
     }
 
     @Override
     public void update(float deltaSeconds) {
         super.update(deltaSeconds);
-        for (OreWidget row : rows) {
-            row.update(deltaSeconds);
+        for (int i = 0; i < rows.size(); i++) {
+            OreWidget row = rows.get(i);
+            if (row == null || row.isQuarantined()) {
+                continue;
+            }
+            try {
+                row.update(deltaSeconds);
+            } catch (Throwable throwable) {
+                failRow(firstIndex + i, row, "update", throwable);
+            }
         }
     }
 
     @Override
     public void setOverlayManager(OverlayManager overlayManager) {
         super.setOverlayManager(overlayManager);
-        for (OreWidget row : rows) {
-            row.setOverlayManager(overlayManager);
+        for (int i = 0; i < rows.size(); i++) {
+            OreWidget row = rows.get(i);
+            if (row == null || row.isQuarantined()) {
+                continue;
+            }
+            try {
+                row.setOverlayManager(overlayManager);
+            } catch (Throwable throwable) {
+                failRow(firstIndex + i, row, "setOverlayManager", throwable);
+            }
         }
     }
 
@@ -177,8 +210,7 @@ public final class OreVirtualList<T> extends OreWidget {
             }
             return true;
         }
-        OreWidget row = rowAt(y);
-        return row != null && row.pointerDown(x, y);
+        return dispatchRow(x, y, Pointer.DOWN);
     }
 
     @Override
@@ -187,8 +219,7 @@ public final class OreVirtualList<T> extends OreWidget {
             draggingThumb = false;
             return true;
         }
-        OreWidget row = rowAt(y);
-        return row != null && row.pointerUp(x, y);
+        return dispatchRow(x, y, Pointer.UP);
     }
 
     @Override
@@ -197,8 +228,7 @@ public final class OreVirtualList<T> extends OreWidget {
             scrollThumbTo(y - dragOffset);
             return true;
         }
-        OreWidget row = rowAt(y);
-        return row != null && row.pointerMove(x, y);
+        return dispatchRow(x, y, Pointer.MOVE);
     }
 
     @Override
@@ -208,8 +238,16 @@ public final class OreVirtualList<T> extends OreWidget {
                 bounds().width(), bounds().height(), BORDER);
         ctx.pushClip(bounds());
         try {
-            for (OreWidget row : rows) {
-                row.renderBackground(ctx);
+            for (int i = 0; i < rows.size(); i++) {
+                OreWidget row = rows.get(i);
+                if (row == null || row.isQuarantined()) {
+                    continue;
+                }
+                try {
+                    row.renderBackground(ctx);
+                } catch (Throwable throwable) {
+                    failRow(firstIndex + i, row, "renderBackground", throwable);
+                }
             }
         } finally {
             ctx.popClip();
@@ -221,8 +259,16 @@ public final class OreVirtualList<T> extends OreWidget {
     public void renderForeground(IRenderContext ctx) {
         ctx.pushClip(bounds());
         try {
-            for (OreWidget row : rows) {
-                row.renderForeground(ctx);
+            for (int i = 0; i < rows.size(); i++) {
+                OreWidget row = rows.get(i);
+                if (row == null || row.isQuarantined()) {
+                    continue;
+                }
+                try {
+                    row.renderForeground(ctx);
+                } catch (Throwable throwable) {
+                    failRow(firstIndex + i, row, "renderForeground", throwable);
+                }
             }
         } finally {
             ctx.popClip();
@@ -290,6 +336,9 @@ public final class OreVirtualList<T> extends OreWidget {
         int visible = Math.max(1, (int) Math.ceil(height / Math.max(Border.HAIRLINE.value(), estimatedRowHeight)));
         int first = Math.max(0, findIndex(scroll) - 1);
         int last = Math.min(items.size() - 1, first + visible + 1);
+        if (firstIndex == first && rows.size() == last - first + 1) {
+            return;
+        }
         Iterator<Map.Entry<Integer, OreWidget>> iterator = cache.entrySet().iterator();
         while (iterator.hasNext()) {
             Map.Entry<Integer, OreWidget> entry = iterator.next();
@@ -300,23 +349,63 @@ public final class OreVirtualList<T> extends OreWidget {
         rows.clear();
         firstIndex = first;
         for (int i = first; i <= last; i++) {
+            if (rowFailures.containsKey(i)) {
+                rows.add(null);
+                continue;
+            }
             OreWidget row = cache.get(i);
             if (row == null) {
-                row = factory.create(context, items.get(i));
-                if (row == null) {
-                    throw new IllegalStateException("row factory returned null");
+                try {
+                    row = factory.create(context, items.get(i));
+                    if (row == null) {
+                        throw new IllegalStateException("row factory returned null");
+                    }
+                    row.setOverlayManager(overlayManager());
+                    cache.put(i, row);
+                } catch (Throwable throwable) {
+                    failRow(i, row, "create", throwable);
+                    row = null;
                 }
-                cache.put(i, row);
-                row.setOverlayManager(overlayManager());
             }
             rows.add(row);
         }
     }
 
-    private OreWidget rowAt(float y) {
+    private enum Pointer {
+        DOWN, UP, MOVE
+    }
+
+    private boolean dispatchRow(float x, float y, Pointer action) {
         int index = findIndex(y - bounds().y() + scroll);
         int offset = index - firstIndex;
-        return offset >= 0 && offset < rows.size() ? rows.get(offset) : null;
+        OreWidget row = offset >= 0 && offset < rows.size() ? rows.get(offset) : null;
+        if (row == null || row.isQuarantined()) {
+            return false;
+        }
+        try {
+            return switch (action) {
+                case DOWN -> row.pointerDown(x, y);
+                case UP -> row.pointerUp(x, y);
+                case MOVE -> row.pointerMove(x, y);
+            };
+        } catch (Throwable throwable) {
+            failRow(index, row, action.name(), throwable);
+            return false;
+        }
+    }
+
+    private void failRow(int index, OreWidget row, String phase, Throwable cause) {
+        String location = "row[" + index + "]." + phase;
+        if (row == null) {
+            rowFailures.put(index, new WidgetFailure(this, location, cause));
+        } else {
+            row.quarantine(location, cause);
+            rowFailures.put(index, row.failure());
+        }
+    }
+
+    void collectRowFailures(List<WidgetFailure> failures) {
+        failures.addAll(rowFailures.values());
     }
 
     private void rebuildHeights() {

@@ -12,6 +12,8 @@ import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import org.joml.Matrix3x2fStack;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.slf4j.Logger;
@@ -97,13 +99,21 @@ public final class Fabric26GameObjectRenderer implements IGameObjectRenderer {
             return;
         }
         GuiGraphicsExtractor target = requireExtractor();
-        target.pose().pushMatrix();
-        target.pose().translate(rect.x(), rect.y());
-        if (scale != UNIT_SCALE) {
-            target.pose().scale(scale, scale);
+        drawItem(target.pose(), rect, scale, target, item.stack());
+    }
+
+    static void drawItem(Matrix3x2fStack pose, Rect2f rect, float scale,
+                         GuiGraphicsExtractor target, ItemStack item) {
+        pose.pushMatrix();
+        try {
+            pose.translate(rect.x(), rect.y());
+            if (scale != UNIT_SCALE) {
+                pose.scale(scale, scale);
+            }
+            target.item(item, 0, 0);
+        } finally {
+            pose.popMatrix();
         }
-        target.item(item.stack(), 0, 0);
-        target.pose().popMatrix();
     }
 
     @Override

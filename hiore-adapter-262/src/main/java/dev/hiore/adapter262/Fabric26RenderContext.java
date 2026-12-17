@@ -11,12 +11,10 @@ import dev.hiore.theme.OreTheme;
 import dev.hiore.theme.TypeRole;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix3x2f;
-import org.joml.Vector2f;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,7 +30,6 @@ public final class Fabric26RenderContext implements IRenderContext {
     private final GuiGraphicsExtractor extractor;
     private final OreTheme theme;
     private final ITextSource textSource;
-    private final Rect2f[] clips = new Rect2f[9];
     private final RenderStack stack = new RenderStack();
     private final Fabric26GameObjectRenderer gameObjectRenderer;
     private boolean begun;
@@ -44,9 +41,6 @@ public final class Fabric26RenderContext implements IRenderContext {
         this.theme = theme;
         this.textSource = textSource;
         this.gameObjectRenderer = gameObjectRenderer;
-        for (int i = 0; i < clips.length; i++) {
-            clips[i] = new Rect2f();
-        }
     }
 
     void setPartialTick(float partialTick) {
@@ -58,12 +52,12 @@ public final class Fabric26RenderContext implements IRenderContext {
         if (begun) {
             throw new IllegalStateException("render context already begun");
         }
+        extractor.pose().pushMatrix();
         begun = true;
         stack.begin();
         if (gameObjectRenderer != null) {
             gameObjectRenderer.bind(extractor, partialTick);
         }
-        extractor.pose().pushMatrix();
         float oreScale = OreGuiScale.renderScale();
         if (oreScale != 1f) {
             extractor.pose().scale(oreScale, oreScale);
@@ -82,10 +76,7 @@ public final class Fabric26RenderContext implements IRenderContext {
         if (stack.transformDepth() == 1) {
             extractor.pose().popMatrix();
         }
-        if (stack.clipDepth() > 0) {
-            extractor.disableScissor();
-        }
-        stack.end();
+        stack.end(extractor.scissorStack);
         if (gameObjectRenderer != null) {
             gameObjectRenderer.unbind();
         }
@@ -108,7 +99,7 @@ public final class Fabric26RenderContext implements IRenderContext {
         }
         state.addGuiElement(new SdfRectState(Fabric26Pipelines.SDF, new Matrix3x2f(extractor.pose()),
                 rect.x(), rect.y(), rect.right(), rect.bottom(), applyOpacity(argb),
-                Math.round(radius), Math.round(border), currentScissor()));
+                Math.round(radius), Math.round(border), extractor.scissorStack.peek()));
         if (SDF_LOGGED.compareAndSet(false, true)) {
             LOG.info("[hiore] sdf submit accepted");
         }
@@ -207,34 +198,13 @@ public final class Fabric26RenderContext implements IRenderContext {
     @Override
     public void pushClip(Rect2f rect) {
         requireBegun();
-        stack.pushClip();
-        int depth = stack.clipDepth();
-        if (depth == 1) {
-            // The viewport boundary must be expressed in the current local (draw) coordinate space.
-            // Under FitPolicy.CONTAIN the pose carries translate+scale, so using the raw logical size
-            // clipped away base-canvas content outside it (e.g. base 800x450 in a 480x270 viewport).
-            // Invert the current pose and map the full screen rectangle back into local coordinates.
-            resetViewportClip();
-        }
-        Rect2f current = clips[depth - 1];
-        Rect2f next = clips[depth];
-        next.set(current);
-        if (!next.intersect(rect)) {
-            next.set(0f, 0f, 0f, 0f);
-        }
-        enable(next);
+        stack.pushClip(extractor.scissorStack, extractor.pose(), rect);
     }
 
     @Override
     public void popClip() {
         requireBegun();
-        stack.popClip();
-        int depth = stack.clipDepth();
-        if (depth == 0) {
-            extractor.disableScissor();
-        } else {
-            enable(clips[depth]);
-        }
+        stack.popClip(extractor.scissorStack);
     }
 
     @Override
@@ -269,60 +239,6 @@ public final class Fabric26RenderContext implements IRenderContext {
         if (!begun) {
             throw new IllegalStateException("render context not begun");
         }
-    }
-
-    private void enable(Rect2f rect) {
-        // Scissor rectangles are expressed in the same logical coordinate space as fill/text.
-        // GuiGraphicsExtractor#enableScissor already transforms the rectangle by the current pose,
-        // and begin() applies the HiOre render scale to that pose. Pre-multiplying by renderScale
-        // therefore double-scaled the clip rectangle; whenever renderScale != 1 (HiOre override
-        // differs from the vanilla window scale, e.g. after maximising the window) the clip shrank
-        // quadratically and scrolled/virtualised content was clipped away.
-        extractor.enableScissor(Math.round(rect.x()), Math.round(rect.y()),
-                Math.round(rect.right()), Math.round(rect.bottom()));
-    }
-
-    private void resetViewportClip() {
-        localViewport(new Matrix3x2f(extractor.pose()), OreGuiScale.width(), OreGuiScale.height(),
-                OreGuiScale.renderScale(), clips[0]);
-    }
-
-    /**
-     * Maps the physical viewport rectangle back into the current local (draw) coordinate space by
-     * inverting {@code pose}. Package-private + static so the CONTAIN clip math is unit-testable
-     * without a live Minecraft render pipeline.
-     */
-    static void localViewport(Matrix3x2f pose, float logicalWidth, float logicalHeight,
-                              float renderScale, Rect2f out) {
-        Matrix3x2f inverse = new Matrix3x2f(pose).invert();
-        Vector2f topLeft = inverse.transformPosition(0f, 0f, new Vector2f());
-        Vector2f bottomRight = inverse.transformPosition(logicalWidth * renderScale,
-                logicalHeight * renderScale, new Vector2f());
-        float minX = Math.min(topLeft.x, bottomRight.x);
-        float minY = Math.min(topLeft.y, bottomRight.y);
-        out.set(minX, minY, Math.abs(bottomRight.x - topLeft.x), Math.abs(bottomRight.y - topLeft.y));
-    }
-
-    private ScreenRectangle currentScissor() {
-        int depth = stack.clipDepth();
-        if (depth == 0) {
-            return null;
-        }
-        return scissorOf(new Matrix3x2f(extractor.pose()), clips[depth]);
-    }
-
-    /**
-     * Transforms the clip rect's top-left/bottom-right points by the current pose into vanilla GUI
-     * (screen) space so SDF rectangles scissor at the right place under CONTAIN (E2).
-     */
-    static ScreenRectangle scissorOf(Matrix3x2f pose, Rect2f clip) {
-        Vector2f topLeft = pose.transformPosition(clip.x(), clip.y(), new Vector2f());
-        Vector2f bottomRight = pose.transformPosition(clip.right(), clip.bottom(), new Vector2f());
-        int x = Math.round(Math.min(topLeft.x, bottomRight.x));
-        int y = Math.round(Math.min(topLeft.y, bottomRight.y));
-        int width = Math.round(Math.abs(bottomRight.x - topLeft.x));
-        int height = Math.round(Math.abs(bottomRight.y - topLeft.y));
-        return new ScreenRectangle(x, y, width, height);
     }
 
     private int applyOpacity(int argb) {

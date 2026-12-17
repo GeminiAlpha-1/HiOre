@@ -8,8 +8,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Overlay stack with explicit layers (P26-7A). Rendering and event dispatch walk from the highest
- * layer down; every overlay is isolated so one broken overlay cannot abort the frame. Tooltips are
+ * Overlay stack with explicit layers (P26-7A). Rendering walks up the stack and input walks
+ * down; every overlay is isolated so one broken overlay cannot abort the frame. Tooltips are
  * globally unique and toasts follow a bounded queue policy.
  */
 public final class OverlayManager {
@@ -27,6 +27,13 @@ public final class OverlayManager {
     private final List<WidgetFailure> failures = new ArrayList<>();
     private final Rect2f lastViewport = new Rect2f();
     private boolean hasViewport;
+    private boolean clipPopups;
+
+    void restrictPopupsToViewport() {
+        clipPopups = true;
+    }
+    // Publish only on stack changes. Callbacks may remove or replace entries during a pass.
+    private Entry[] stack = new Entry[0];
 
     public void push(OreWidget overlay) {
         push(overlay, Layer.CONTENT);
@@ -38,18 +45,20 @@ public final class OverlayManager {
         }
         remove(overlay);
         if (layer == Layer.TOOLTIP) {
-            entries.removeIf(entry -> entry.layer() == Layer.TOOLTIP);
+            for (Entry entry : stack) {
+                if (entry.layer == Layer.TOOLTIP) {
+                    detach(entry);
+                }
+            }
         } else if (layer == Layer.TOAST && overlay instanceof OreToast toast) {
             applyToastPolicy(toast);
         }
-        entries.add(new Entry(overlay, layer));
+        Entry entry = new Entry(overlay, layer);
+        entries.add(entry);
         sortByLayer();
-        if (overlay instanceof OreModal modal && hasViewport) {
-            // Lay a freshly pushed modal out immediately so its first frame is not 0x0 (E3).
-            modal.setViewport(lastViewport);
-            modal.layoutContent();
-        } else if (overlay instanceof OreModSwitcherDrawer drawer && hasViewport) {
-            drawer.setViewport(lastViewport);
+        stack = entries.toArray(Entry[]::new);
+        if (hasViewport) {
+            layoutEntry(entry);
         }
     }
 
@@ -63,28 +72,53 @@ public final class OverlayManager {
         }
         lastViewport.set(viewport.x(), viewport.y(), viewport.width(), viewport.height());
         hasViewport = true;
-        for (Entry entry : entries) {
-            if (entry.widget() instanceof OreModal modal) {
-                modal.setViewport(viewport);
-                modal.layoutContent();
-            } else if (entry.widget() instanceof OreModSwitcherDrawer drawer) {
-                drawer.setViewport(viewport);
+        for (Entry entry : stack) {
+            if (entry.active) {
+                layoutEntry(entry);
             }
         }
     }
 
+    private void layoutEntry(Entry entry) {
+        try {
+            if (entry.widget instanceof OreModal modal) {
+                modal.setViewport(lastViewport);
+                modal.layoutContent();
+            } else if (entry.widget instanceof OreModSwitcherDrawer drawer) {
+                drawer.setViewport(lastViewport);
+            } else if (clipPopups && entry.widget instanceof OreDropdown.DropdownPopup popup) {
+                popup.layoutPopup(lastViewport);
+            }
+        } catch (Throwable throwable) {
+            quarantine(entry, "overlayLayout", throwable);
+        }
+    }
+
     public void remove(OreWidget overlay) {
-        entries.removeIf(entry -> entry.widget() == overlay);
+        for (Entry entry : stack) {
+            if (entry.widget == overlay) {
+                detach(entry);
+                return;
+            }
+        }
+    }
+
+    private void detach(Entry entry) {
+        if (entry.active) {
+            entry.active = false;
+            entries.remove(entry);
+            stack = entries.toArray(Entry[]::new);
+        }
     }
 
     public OreWidget top() {
-        return entries.isEmpty() ? null : entries.get(entries.size() - 1).widget();
+        return entries.isEmpty() ? null : entries.get(entries.size() - 1).widget;
     }
 
     public List<OreWidget> overlays() {
         List<OreWidget> widgets = new ArrayList<>(entries.size());
         for (Entry entry : entries) {
-            widgets.add(entry.widget());
+            widgets.add(entry.widget);
         }
         return widgets;
     }
@@ -98,17 +132,21 @@ public final class OverlayManager {
      * queue drains without help from the caller (P30-7).
      */
     public void update(float deltaSeconds) {
-        for (int i = entries.size() - 1; i >= 0; i--) {
-            Entry entry = entries.get(i);
+        Entry[] pass = stack;
+        for (int i = pass.length - 1; i >= 0; i--) {
+            Entry entry = pass[i];
+            if (!entry.active) {
+                continue;
+            }
             try {
-                entry.widget().update(deltaSeconds);
+                entry.widget.update(deltaSeconds);
             } catch (Throwable throwable) {
                 quarantine(entry, "overlayUpdate", throwable);
                 continue;
             }
-            if (entry.layer() == Layer.TOAST && entry.widget() instanceof OreToast toast
+            if (entry.layer == Layer.TOAST && entry.widget instanceof OreToast toast
                     && toast.remaining() <= 0f) {
-                entries.remove(i);
+                detach(entry);
             }
         }
     }
@@ -118,60 +156,54 @@ public final class OverlayManager {
      * closed by Esc so ephemeral feedback keeps its own lifetime (ADR-12/ADR-23).
      */
     public boolean closeTop() {
-        for (int i = entries.size() - 1; i >= 0; i--) {
-            Entry entry = entries.get(i);
-            OreWidget widget = entry.widget();
-            if (widget instanceof OreModal modal) {
-                if (!modal.isOpen()) {
-                    // Drop stale closed entries without treating them as this close's result (E3).
-                    entries.remove(i);
-                    continue;
-                }
-                if (entry.layer() == Layer.POPUP || entry.layer() == Layer.MODAL) {
-                    modal.setOpen(false);
-                    entries.remove(i);
-                    return true;
-                }
+        Entry[] pass = stack;
+        for (int i = pass.length - 1; i >= 0; i--) {
+            Entry entry = pass[i];
+            if ((entry.widget instanceof OreModal modal && !modal.isOpen())
+                    || (entry.widget instanceof OreModSwitcherDrawer drawer && !drawer.isOpen())) {
+                detach(entry);
                 continue;
             }
-            if (widget instanceof OreModSwitcherDrawer drawer) {
-                if (!drawer.isOpen()) {
-                    entries.remove(i);
-                    continue;
-                }
-                if (entry.layer() == Layer.POPUP || entry.layer() == Layer.MODAL) {
-                    drawer.setOpen(false);
-                    entries.remove(i);
-                    return true;
-                }
-                continue;
+            if (entry.layer == Layer.POPUP || entry.layer == Layer.MODAL) {
+                close(entry);
+                return true;
             }
-            if (entry.layer() != Layer.POPUP && entry.layer() != Layer.MODAL) {
-                continue;
-            }
-            entries.remove(i);
-            return true;
         }
         return false;
     }
 
-    public OreModal topModal() {
-        for (int i = entries.size() - 1; i >= 0; i--) {
-            Entry entry = entries.get(i);
-            if (entry.layer() == Layer.MODAL && entry.widget() instanceof OreModal modal
-                    && modal.isOpen()) {
-                return modal;
-            }
+    private void close(Entry entry) {
+        if (entry.widget instanceof OreModal modal && modal.closeContentOverlay()) {
+            return;
         }
-        return null;
+        detach(entry);
+        try {
+            if (entry.widget instanceof OreModal modal) {
+                modal.setOpen(false);
+            } else if (entry.widget instanceof OreModSwitcherDrawer drawer) {
+                drawer.setOpen(false);
+            } else if (entry.widget instanceof OreDropdown.DropdownPopup popup) {
+                popup.overlayClosed();
+            }
+        } catch (Throwable throwable) {
+            quarantine(entry, "overlayClose", throwable);
+        }
     }
 
-    private OreModSwitcherDrawer topOpenDrawer() {
-        for (int i = entries.size() - 1; i >= 0; i--) {
-            Entry entry = entries.get(i);
-            if (entry.layer() == Layer.MODAL && entry.widget() instanceof OreModSwitcherDrawer drawer
-                    && drawer.isOpen()) {
-                return drawer;
+    public OreModal topModal() {
+        Entry entry = topExclusive();
+        return entry != null && entry.widget instanceof OreModal modal ? modal : null;
+    }
+
+    private Entry topExclusive() {
+        for (int i = stack.length - 1; i >= 0; i--) {
+            Entry entry = stack[i];
+            if (entry.layer != Layer.MODAL) {
+                break;
+            }
+            if ((entry.widget instanceof OreModal modal && modal.isOpen())
+                    || (entry.widget instanceof OreModSwitcherDrawer drawer && drawer.isOpen())) {
+                return entry;
             }
         }
         return null;
@@ -183,10 +215,13 @@ public final class OverlayManager {
      * layer order; one broken overlay is isolated.
      */
     public void render(IRenderContext ctx) {
-        for (Entry entry : entries) {
+        for (Entry entry : stack) {
+            if (!entry.active) {
+                continue;
+            }
             try {
-                entry.widget().renderBackground(ctx);
-                entry.widget().renderForeground(ctx);
+                entry.widget.renderBackground(ctx);
+                entry.widget.renderForeground(ctx);
             } catch (Throwable throwable) {
                 quarantine(entry, "overlayRender", throwable);
             }
@@ -194,62 +229,55 @@ public final class OverlayManager {
     }
 
     public boolean dispatch(IInputEvent event) {
-        OreModal modal = topModal();
-        if (modal != null) {
-            // A modal is exclusive: the topmost open modal intercepts every event (E3).
-            if (event.kind() == IInputEvent.Kind.KEY_DOWN && event.code() == KeyCodes.ESCAPE) {
-                modal.setOpen(false);
-                remove(modal);
-                return true;
-            }
-            try {
-                boolean handled = modal.handleEvent(event);
-                if (!modal.isOpen()) {
-                    remove(modal);
-                }
-                return handled;
-            } catch (Throwable throwable) {
-                quarantineEntryFor(modal, "overlayInput", throwable);
-                return true;
-            }
+        if (event.kind() == IInputEvent.Kind.KEY_DOWN && event.code() == KeyCodes.ESCAPE) {
+            return closeTop();
         }
-        OreModSwitcherDrawer drawer = topOpenDrawer();
-        if (drawer != null) {
-            // An open drawer is exclusive like a modal: it intercepts every event, no passthrough.
-            if (event.kind() == IInputEvent.Kind.KEY_DOWN && event.code() == KeyCodes.ESCAPE) {
-                drawer.setOpen(false);
-                remove(drawer);
-                return true;
-            }
+        Entry exclusive = topExclusive();
+        if (exclusive != null) {
             try {
+                if (exclusive.widget instanceof OreModal modal) {
+                    boolean handled = modal.handleEvent(event);
+                    if (!modal.isOpen()) {
+                        detach(exclusive);
+                    }
+                    return handled;
+                }
+                OreModSwitcherDrawer drawer = (OreModSwitcherDrawer) exclusive.widget;
                 boolean handled = drawer.handleEvent(event);
                 if (!drawer.isOpen()) {
-                    remove(drawer);
+                    detach(exclusive);
                 }
                 return handled;
             } catch (Throwable throwable) {
-                quarantineEntryFor(drawer, "overlayInput", throwable);
+                quarantine(exclusive, "overlayInput", throwable);
                 return true;
             }
         }
-        for (int i = entries.size() - 1; i >= 0; i--) {
-            OreWidget overlay = entries.get(i).widget();
-            if (event.kind() == IInputEvent.Kind.KEY_DOWN) {
+        if (event.kind() == IInputEvent.Kind.KEY_DOWN) {
+            return false;
+        }
+        Entry[] pass = stack;
+        for (int i = pass.length - 1; i >= 0; i--) {
+            Entry entry = pass[i];
+            if (!entry.active) {
                 continue;
             }
-            if (!overlay.contains(event.x(), event.y())) {
-                if (event.kind() == IInputEvent.Kind.POINTER_DOWN) {
-                    try {
-                        if (overlay.pointerDownOutside(event.x(), event.y())) {
-                            return true;
-                        }
-                    } catch (Throwable throwable) {
-                        quarantine(entries.get(i), "overlayDismiss", throwable);
-                    }
-                }
-                continue;
-            }
+            OreWidget overlay = entry.widget;
+            String phase = "overlayContains";
             try {
+                boolean inside = overlay.contains(event.x(), event.y());
+                if (!entry.active) {
+                    continue;
+                }
+                if (!inside) {
+                    phase = "overlayDismiss";
+                    if (event.kind() == IInputEvent.Kind.POINTER_DOWN
+                            && overlay.pointerDownOutside(event.x(), event.y())) {
+                        return true;
+                    }
+                    continue;
+                }
+                phase = "overlayInput";
                 boolean handled = switch (event.kind()) {
                     case POINTER_DOWN -> overlay.pointerDown(event.x(), event.y());
                     case POINTER_UP -> overlay.pointerUp(event.x(), event.y());
@@ -261,77 +289,25 @@ public final class OverlayManager {
                     return true;
                 }
             } catch (Throwable throwable) {
-                quarantine(entries.get(i), "overlayInput", throwable);
+                quarantine(entry, phase, throwable);
             }
         }
         return false;
-    }
-
-    private void quarantineEntryFor(OreWidget widget, String phase, Throwable cause) {
-        for (int i = entries.size() - 1; i >= 0; i--) {
-            if (entries.get(i).widget() == widget) {
-                quarantine(entries.get(i), phase, cause);
-                return;
-            }
-        }
-        failures.add(new WidgetFailure(widget, phase, cause));
-    }
-
-    private boolean dispatchKey(OreModal modal, IInputEvent event) {
-        if (event.code() == KeyCodes.ESCAPE) {
-            modal.setOpen(false);
-            remove(modal);
-            return true;
-        }
-        List<OreWidget> scope = new ArrayList<>();
-        collectFocusables(modal, scope);
-        if (scope.isEmpty()) {
-            return false;
-        }
-        if (event.code() == KeyCodes.TAB) {
-            OreWidget current = null;
-            for (OreWidget widget : scope) {
-                if (widget.isFocused()) {
-                    current = widget;
-                    break;
-                }
-            }
-            int index = current == null ? -1 : scope.indexOf(current);
-            int next = (index + 1) % scope.size();
-            for (OreWidget widget : scope) {
-                widget.setFocused(false);
-            }
-            scope.get(next).setFocused(true);
-            return true;
-        }
-        return modal.keyPressed(event.code(), event.modifiers());
-    }
-
-    private static void collectFocusables(OreWidget widget, List<OreWidget> out) {
-        if (widget.isQuarantined()) {
-            return;
-        }
-        if (widget.isFocusable()) {
-            out.add(widget);
-        }
-        for (OreWidget child : widget.children()) {
-            collectFocusables(child, out);
-        }
     }
 
     private void applyToastPolicy(OreToast toast) {
         int toasts = 0;
         for (int i = entries.size() - 1; i >= 0; i--) {
             Entry entry = entries.get(i);
-            if (entry.layer() != Layer.TOAST || !(entry.widget() instanceof OreToast existing)) {
+            if (entry.layer != Layer.TOAST || !(entry.widget instanceof OreToast existing)) {
                 continue;
             }
             if (toast.severity() == ToastSeverity.ERROR && existing.severity() != ToastSeverity.ERROR) {
-                entries.remove(i);
+                detach(entry);
                 continue;
             }
             if (existing.key().equals(toast.key())) {
-                entries.remove(i);
+                detach(entry);
                 continue;
             }
             toasts++;
@@ -346,8 +322,9 @@ public final class OverlayManager {
 
     private boolean removeOldestToast() {
         for (int i = 0; i < entries.size(); i++) {
-            if (entries.get(i).layer() == Layer.TOAST) {
-                entries.remove(i);
+            Entry entry = entries.get(i);
+            if (entry.layer == Layer.TOAST) {
+                detach(entry);
                 return true;
             }
         }
@@ -355,15 +332,15 @@ public final class OverlayManager {
     }
 
     private void quarantine(Entry entry, String phase, Throwable cause) {
-        failures.add(new WidgetFailure(entry.widget(), phase, cause));
-        entries.remove(entry);
+        failures.add(new WidgetFailure(entry.widget, phase, cause));
+        detach(entry);
     }
 
     private void sortByLayer() {
         for (int i = 1; i < entries.size(); i++) {
             Entry current = entries.get(i);
             int j = i - 1;
-            while (j >= 0 && entries.get(j).layer().ordinal() > current.layer().ordinal()) {
+            while (j >= 0 && entries.get(j).layer.ordinal() > current.layer.ordinal()) {
                 entries.set(j + 1, entries.get(j));
                 j--;
             }
@@ -371,6 +348,14 @@ public final class OverlayManager {
         }
     }
 
-    private record Entry(OreWidget widget, Layer layer) {
+    private static final class Entry {
+        private final OreWidget widget;
+        private final Layer layer;
+        private boolean active = true;
+
+        private Entry(OreWidget widget, Layer layer) {
+            this.widget = widget;
+            this.layer = layer;
+        }
     }
 }

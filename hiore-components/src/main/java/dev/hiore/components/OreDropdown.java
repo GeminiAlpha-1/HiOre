@@ -3,6 +3,8 @@ package dev.hiore.components;
 import dev.hiore.components.platform.IRenderContext;
 import dev.hiore.components.platform.IText;
 import dev.hiore.components.platform.TextMetrics;
+import dev.hiore.core.geom.Rect2f;
+import dev.hiore.layout.ViewportClamp;
 import dev.hiore.theme.SizeToken;
 import dev.hiore.theme.Border;
 import dev.hiore.theme.ColorRole;
@@ -13,6 +15,7 @@ import java.util.List;
 import java.util.function.IntConsumer;
 
 public final class OreDropdown extends OreInteractive {
+    private static final LiteralText PLACEHOLDER = new LiteralText("Select…");
     private static final int ICON_GRID = 8;
     private static final int[] CHEVRON_DOWN = {
             0b00000000, 0b00000000, 0b10000001, 0b01000010,
@@ -139,14 +142,14 @@ public final class OreDropdown extends OreInteractive {
 
     @Override
     public void renderForeground(IRenderContext ctx) {
-        IText trigger = selected >= 0 ? items.get(selected) : new LiteralText("Select…");
+        IText trigger = selected >= 0 ? items.get(selected) : PLACEHOLDER;
         TextMetrics metrics = context.textMeasurer().measure(trigger, TypeRole.LABEL, 0f);
         text(ctx, trigger, bounds().x() + (Space.XS.value() + Border.HAIRLINE.value()),
                 bounds().y() + textCenterY(Border.HAIRLINE.value(), Math.max(Border.HAIRLINE.value(), bounds().height() - Border.THICK.value()), metrics),
                 TypeRole.LABEL, ColorRole.TEXT_PRIMARY);
     }
 
-    private static final class DropdownPopup extends OreWidget {
+    static final class DropdownPopup extends OreWidget {
         private final OreDropdown owner;
         private final List<IText> items;
 
@@ -162,6 +165,16 @@ public final class OreDropdown extends OreInteractive {
             owner.select(Math.max(0, Math.min(items.size() - 1, index)));
             owner.setOpen(false);
             return true;
+        }
+
+        void layoutPopup(Rect2f viewport) {
+            owner.positionPopup();
+            ViewportClamp.clampPopup(layoutNode().frame(), viewport);
+            syncFrames();
+        }
+
+        void overlayClosed() {
+            owner.open = false;
         }
 
         @Override

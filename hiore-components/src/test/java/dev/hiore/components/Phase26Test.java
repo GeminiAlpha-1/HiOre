@@ -60,7 +60,8 @@ class Phase26Test {
 
         assertEquals(30, builder.widgetCount());
         SceneInstance instance = builder.build().instantiate(TestFixtures.context());
-        assertEquals(29, instance.tree().root().children().size());
+        assertEquals(28, instance.tree().root().children().size());
+        assertEquals(1, instance.tree().overlayManager().overlays().size());
     }
 
     @Test

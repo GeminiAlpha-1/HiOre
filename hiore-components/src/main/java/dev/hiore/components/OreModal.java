@@ -22,6 +22,7 @@ import dev.hiore.theme.TypeRole;
  * interactive and only it is closed by {@link OverlayManager#closeTop()}.
  */
 public final class OreModal extends OreWidget {
+    private static final LiteralText OK = new LiteralText("OK");
     private static final float ENTER_SECONDS = Motion.SLOW.millis() / 1000f;
     private static final float HEADER_HEIGHT = 20f;
     private static final float CLOSE_ICON = 12f;
@@ -78,6 +79,7 @@ public final class OreModal extends OreWidget {
         this.modalWidth = width;
         this.modalHeight = height;
         this.contentTree = new ComponentTree(content);
+        contentTree.overlayManager().restrictPopupsToViewport();
     }
 
     public OreWidget content() {
@@ -222,6 +224,10 @@ public final class OreModal extends OreWidget {
         }
     }
 
+    boolean closeContentOverlay() {
+        return contentTree != null && contentTree.overlayManager().closeTop();
+    }
+
     private void dispatchToContent(IInputEvent event) {
         if (contentTree != null) {
             contentTree.dispatch(event);
@@ -304,7 +310,7 @@ public final class OreModal extends OreWidget {
             return;
         }
         if (modalRect.isEmpty()) {
-            layoutContent();
+            return;
         }
         Rect2f area = area();
         ctx.pushOpacity(alpha);
@@ -337,7 +343,7 @@ public final class OreModal extends OreWidget {
             return;
         }
         if (modalRect.isEmpty()) {
-            layoutContent();
+            return;
         }
         ctx.pushOpacity(alpha);
         try {
@@ -354,11 +360,11 @@ public final class OreModal extends OreWidget {
                     icon(ctx, OreIcons.CLOSE, cx, cy, (int) CLOSE_ICON, closeColor);
                 }
             }
-            if (content != null) {
+            if (contentTree != null) {
                 ctx.pushClip(contentRect);
                 try {
-                    content.renderBackground(ctx);
-                    content.renderForeground(ctx);
+                    contentTree.renderBackground(ctx);
+                    contentTree.renderForeground(ctx);
                 } finally {
                     ctx.popClip();
                 }
@@ -411,10 +417,10 @@ public final class OreModal extends OreWidget {
             text(ctx, title, modalX + Space.MD.value(), modalY + Space.MD.value(), TypeRole.TITLE, ColorRole.TEXT_PRIMARY);
             text(ctx, body, modalX + Space.MD.value(), modalY + SizeToken.MODAL_BODY_Y.value(), TypeRole.BODY, ColorRole.TEXT_SECONDARY);
             TextMetrics okMetrics = context.textMeasurer()
-                    .measure(new LiteralText("OK"), TypeRole.LABEL, 0f);
+                    .measure(OK, TypeRole.LABEL, 0f);
             float okX = modalX + w - (SizeToken.MODAL_OK_W.value() + Space.SM.value() + Space.XXS.value()) + (SizeToken.MODAL_OK_W.value() - okMetrics.width()) * 0.5f;
             float okY = textCenterY(modalY + h - SizeToken.SLOT_LARGE.value(), SizeToken.SLOT_STANDARD.value(), okMetrics);
-            text(ctx, new LiteralText("OK"), okX, okY, TypeRole.LABEL, ColorRole.TEXT_PRIMARY);
+            text(ctx, OK, okX, okY, TypeRole.LABEL, ColorRole.TEXT_PRIMARY);
         } finally {
             ctx.popOpacity();
         }

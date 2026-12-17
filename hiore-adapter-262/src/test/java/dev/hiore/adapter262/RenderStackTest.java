@@ -1,5 +1,7 @@
 package dev.hiore.adapter262;
 
+import dev.hiore.core.geom.Rect2f;
+import org.joml.Matrix3x2f;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -7,20 +9,21 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class RenderStackTest {
     @Test
-    void beginEndResetsAllDepths() {
+    void beginEndResetsAllDepths() throws ReflectiveOperationException {
+        var host = Fabric26RenderContextClipTest.host();
         RenderStack stack = new RenderStack();
         stack.begin();
         assertEquals(1, stack.transformDepth());
         assertEquals(0, stack.clipDepth());
         assertEquals(1f, stack.opacity());
         stack.pushTransform();
-        stack.pushClip();
+        stack.pushClip(host, new Matrix3x2f(), new Rect2f());
         stack.pushOpacity(0.5f);
-        stack.end();
+        stack.end(host);
         assertEquals(0, stack.transformDepth());
         assertEquals(0, stack.clipDepth());
         assertEquals(1f, stack.opacity());
-        stack.end();
+        stack.end(host);
         assertEquals(0, stack.transformDepth());
     }
 
@@ -35,16 +38,17 @@ class RenderStackTest {
     }
 
     @Test
-    void clipOverflowAndUnderflowAreRejected() {
+    void clipOverflowAndUnderflowAreRejected() throws ReflectiveOperationException {
+        var host = Fabric26RenderContextClipTest.host();
         RenderStack stack = new RenderStack();
         stack.begin();
-        assertThrows(IllegalStateException.class, stack::popClip);
+        assertThrows(IllegalStateException.class, () -> stack.popClip(host));
         for (int i = 0; i < RenderStack.MAX_DEPTH; i++) {
-            stack.pushClip();
+            stack.pushClip(host, new Matrix3x2f(), new Rect2f());
         }
-        assertThrows(IllegalStateException.class, stack::pushClip);
+        assertThrows(IllegalStateException.class, () -> stack.pushClip(host, new Matrix3x2f(), new Rect2f()));
         for (int i = 0; i < RenderStack.MAX_DEPTH; i++) {
-            stack.popClip();
+            stack.popClip(host);
         }
         assertEquals(0, stack.clipDepth());
     }

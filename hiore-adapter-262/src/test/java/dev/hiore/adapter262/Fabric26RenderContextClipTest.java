@@ -1,17 +1,17 @@
 package dev.hiore.adapter262;
 
 import dev.hiore.core.geom.Rect2f;
+import net.minecraft.client.gui.GuiGraphicsExtractor.ScissorStack;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import org.joml.Matrix3x2f;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/**
- * E2 clip fix: under FitPolicy.CONTAIN the viewport boundary must be inverse-transformed by the pose,
- * so base-canvas rects outside the raw logical size are not clipped to empty.
- */
+/** Exercise the 26.2 scissor implementation without starting Minecraft. */
 class Fabric26RenderContextClipTest {
     private static final float VIEW_W = 480f;
     private static final float VIEW_H = 270f;
@@ -29,48 +29,78 @@ class Fabric26RenderContextClipTest {
         return new Matrix3x2f().translate(offX, offY).scale(fit);
     }
 
-    @Test
-    void containViewportClipCoversBaseCanvas() {
-        Rect2f viewport = new Rect2f();
-        Fabric26RenderContext.localViewport(containPose(), VIEW_W, VIEW_H, 1f, viewport);
-
-        // The full base canvas must be inside the local viewport.
-        assertTrue(viewport.x() <= 0f, "local viewport should extend to <=0: " + viewport);
-        assertTrue(viewport.y() <= 0f, "local viewport should extend to <=0: " + viewport);
-        assertTrue(viewport.right() >= SCENE_W, "local viewport should reach >=sceneW: " + viewport);
-        assertTrue(viewport.bottom() >= SCENE_H, "local viewport should reach >=sceneH: " + viewport);
+    static ScissorStack host() throws ReflectiveOperationException {
+        var constructor = ScissorStack.class.getDeclaredConstructor(ScreenRectangle.class);
+        constructor.setAccessible(true);
+        return constructor.newInstance(new ScreenRectangle(0, 0, (int) VIEW_W, (int) VIEW_H));
     }
 
     @Test
-    void baseRectOutsideLogicalSizeIsNotClippedEmpty() {
-        Rect2f viewport = new Rect2f();
-        Fabric26RenderContext.localViewport(containPose(), VIEW_W, VIEW_H, 1f, viewport);
-
-        Rect2f clip = new Rect2f(500f, 300f, 200f, 100f);
-        boolean intersects = clip.intersect(viewport);
-
-        assertTrue(intersects, "rect (500,300,200,100) must intersect the CONTAIN viewport");
-        assertTrue(clip.width() > 0f && clip.height() > 0f,
-                "rect must not collapse to empty under CONTAIN: " + clip);
+    void nestedClipRestoresOuterAndHostAcrossPoseChanges() throws ReflectiveOperationException {
+        var host = host();
+        host.push(new ScreenRectangle(10, 10, 120, 100));
+        var original = host.peek();
+        var stack = new RenderStack();
+        stack.begin();
+        var pose = new Matrix3x2f();
+        stack.pushClip(host, pose, new Rect2f(0, 0, 100, 100));
+        var outer = host.peek();
+        assertEquals(new ScreenRectangle(10, 10, 90, 90), outer);
+        pose.translate(-150, 0);
+        stack.pushClip(host, pose, new Rect2f(170, 20, 40, 40));
+        assertEquals(new ScreenRectangle(20, 20, 40, 40), host.peek());
+        stack.popClip(host);
+        assertSame(outer, host.peek());
+        stack.popClip(host);
+        stack.end(host);
+        assertSame(original, host.peek());
     }
 
     @Test
-    void identityPoseKeepsLogicalViewportUnchanged() {
-        Rect2f viewport = new Rect2f();
-        Fabric26RenderContext.localViewport(new Matrix3x2f(), VIEW_W, VIEW_H, 1f, viewport);
-        assertEquals(0f, viewport.x(), 0.001f);
-        assertEquals(0f, viewport.y(), 0.001f);
-        assertEquals(VIEW_W, viewport.width(), 0.001f);
-        assertEquals(VIEW_H, viewport.height(), 0.001f);
+    void endUnwindsOnlyOwnedClipsOnFailure() throws ReflectiveOperationException {
+        var host = host();
+        host.push(new ScreenRectangle(1, 2, 90, 80));
+        var original = host.peek();
+        var stack = new RenderStack();
+        stack.begin();
+        var pose = new Matrix3x2f();
+        assertThrows(ArithmeticException.class, () -> {
+            try {
+                stack.pushClip(host, pose, new Rect2f(20, 20, 40, 40));
+                stack.pushClip(host, pose, new Rect2f(90, 70, 30, 30));
+                assertEquals(ScreenRectangle.empty(), host.peek());
+                throw new ArithmeticException();
+            } finally {
+                stack.end(host);
+            }
+        });
+        stack.end(host);
+        assertSame(original, host.peek());
+        assertThrows(IllegalStateException.class, () -> stack.popClip(host));
+        assertSame(original, host.peek());
     }
 
     @Test
-    void scissorUsesPoseToMapClipToScreen() {
-        ScreenRectangle rect = Fabric26RenderContext.scissorOf(containPose(),
-                new Rect2f(0f, 0f, SCENE_W, SCENE_H));
-        assertTrue(rect.width() > 0 && rect.height() > 0);
-        // The full base canvas maps to ~ the viewport interior (within the 8px fit margin).
-        assertTrue(rect.left() >= 0 && rect.left() <= 32, "scissor left: " + rect.left());
-        assertTrue(rect.top() >= 0 && rect.top() <= 32, "scissor top: " + rect.top());
+    void containViewportClipCoversBaseCanvas() throws ReflectiveOperationException {
+        var host = host();
+        var stack = new RenderStack();
+        stack.begin();
+        stack.pushClip(host, containPose(), new Rect2f(0, 0, SCENE_W, SCENE_H));
+        assertTrue(host.peek().left() >= 0 && host.peek().left() <= 32);
+        assertTrue(host.peek().top() >= 0 && host.peek().top() <= 32);
+        assertTrue(host.peek().width() > VIEW_W - 64 && host.peek().height() > VIEW_H - 64);
+        stack.pushClip(host, containPose(), new Rect2f(500, 300, 200, 100));
+        assertTrue(host.peek().width() > 0 && host.peek().height() > 0);
+        stack.end(host);
+    }
+
+    @Test
+    void identityPoseClampsToScreen() throws ReflectiveOperationException {
+        var host = host();
+        var stack = new RenderStack();
+        stack.begin();
+        stack.pushClip(host, new Matrix3x2f(), new Rect2f(0, 0, SCENE_W, SCENE_H));
+        assertEquals(new ScreenRectangle(0, 0, (int) VIEW_W, (int) VIEW_H), host.peek());
+        stack.end(host);
     }
 }
