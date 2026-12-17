@@ -8,7 +8,10 @@ import dev.hiore.components.platform.ISoundPlayer;
 import dev.hiore.components.platform.ITextMeasurer;
 import dev.hiore.components.platform.ITextSource;
 import dev.hiore.components.platform.ITimeSource;
+import dev.hiore.components.platform.ITextInputHost;
 import dev.hiore.theme.OreTheme;
+
+import java.util.function.IntFunction;
 
 public final class ComponentContext {
     private final OreTheme theme;
@@ -20,6 +23,16 @@ public final class ComponentContext {
     private final ITimeSource time;
     private final IGameObjectRenderer gameObjectRenderer;
     private IResourceProvider resourceProvider;
+    private IntFunction<ITextInputHost> textInputs;
+
+    public ComponentContext setTextInputFactory(IntFunction<ITextInputHost> factory) {
+        textInputs = factory;
+        return this;
+    }
+
+    ITextInputHost createTextInput(int limit) {
+        return textInputs == null ? null : textInputs.apply(limit);
+    }
 
     public ComponentContext(OreTheme theme, ITextSource textSource, ITextMeasurer textMeasurer,
                             IClipboard clipboard, ISoundPlayer sound,

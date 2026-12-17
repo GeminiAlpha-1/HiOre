@@ -19,6 +19,8 @@ public final class OreLabel extends OreWidget {
     private final int maxLines;
     private final TextAlign align;
     private List<String> lines = List.of();
+    private LiteralText[] display;
+    private float[] widths;
     private int inkTop;
     private int inkHeight;
     private int textGeneration;
@@ -74,6 +76,14 @@ public final class OreLabel extends OreWidget {
             next.add(TextGeometry.ellipsize(context.textSource().resolve(text), maxWidth, measure()));
         }
         lines = List.copyOf(next);
+        display = new LiteralText[lines.size()];
+        widths = new float[lines.size()];
+        for (int i = 0; i < lines.size(); i++) {
+            display[i] = new LiteralText(lines.get(i));
+            if (align != TextAlign.START) {
+                widths[i] = context.textMeasurer().measure(display[i], role, 0f).width();
+            }
+        }
         style().height(lines.size() * context.theme().type(role).lineHeight());
         markDirty();
     }
@@ -100,16 +110,14 @@ public final class OreLabel extends OreWidget {
         float inkOffset = inkHeight > 0
                 ? Math.round((lineHeight - inkHeight) * 0.5f) - inkTop : 0f;
         for (int i = 0; i < lines.size(); i++) {
-            String line = lines.get(i);
-            float width = context.textMeasurer()
-                    .measure(new LiteralText(line), role, 0f).width();
+            float width = widths[i];
             float x = bounds().x();
             if (align == TextAlign.CENTER) {
                 x += (bounds().width() - width) * 0.5f;
             } else if (align == TextAlign.END) {
                 x += bounds().width() - width;
             }
-            textClipped(ctx, new LiteralText(line), x,
+            textClipped(ctx, display[i], x,
                     bounds().y() + i * lineHeight + inkOffset, role, color, bounds());
         }
     }

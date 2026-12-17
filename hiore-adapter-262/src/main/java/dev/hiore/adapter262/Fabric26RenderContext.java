@@ -27,7 +27,7 @@ public final class Fabric26RenderContext implements IRenderContext {
     private static final AtomicBoolean SDF_LOGGED = new AtomicBoolean();
     private static final Set<String> WARNED_TEXTURES = ConcurrentHashMap.newKeySet();
 
-    private final GuiGraphicsExtractor extractor;
+    private GuiGraphicsExtractor extractor;
     private final OreTheme theme;
     private final ITextSource textSource;
     private final RenderStack stack = new RenderStack();
@@ -43,7 +43,11 @@ public final class Fabric26RenderContext implements IRenderContext {
         this.gameObjectRenderer = gameObjectRenderer;
     }
 
-    void setPartialTick(float partialTick) {
+    void bind(GuiGraphicsExtractor extractor, float partialTick) {
+        if (begun) {
+            throw new IllegalStateException("render context already begun");
+        }
+        this.extractor = extractor;
         this.partialTick = partialTick;
     }
 

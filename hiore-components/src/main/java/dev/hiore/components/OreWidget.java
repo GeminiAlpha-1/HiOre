@@ -115,7 +115,8 @@ public abstract class OreWidget {
             return;
         }
         bounds.set(layout.frame());
-        for (OreWidget child : children) {
+        for (int i = 0; i < children.size(); i++) {
+            OreWidget child = children.get(i);
             if (child.isQuarantined()) {
                 continue;
             }
@@ -131,7 +132,8 @@ public abstract class OreWidget {
         if (isQuarantined()) {
             return;
         }
-        for (OreWidget child : children) {
+        for (int i = 0; i < children.size(); i++) {
+            OreWidget child = children.get(i);
             if (child.isQuarantined()) {
                 continue;
             }
@@ -147,7 +149,8 @@ public abstract class OreWidget {
         if (isQuarantined()) {
             return;
         }
-        for (OreWidget child : children) {
+        for (int i = 0; i < children.size(); i++) {
+            OreWidget child = children.get(i);
             if (child.isQuarantined()) {
                 continue;
             }
@@ -163,7 +166,8 @@ public abstract class OreWidget {
         if (isQuarantined()) {
             return;
         }
-        for (OreWidget child : children) {
+        for (int i = 0; i < children.size(); i++) {
+            OreWidget child = children.get(i);
             if (child.isQuarantined()) {
                 continue;
             }

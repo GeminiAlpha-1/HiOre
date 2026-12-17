@@ -15,6 +15,22 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
  */
 class Fabric26GameObjectRendererFitTest {
     @Test
+    void entityFitsBothAxesAndCapsSmallModels() {
+        assertEquals(19f, Fabric26GameObjectRenderer.entityScale(38, 38, 0.6f, 1.8f), 0.001f);
+        assertEquals(9f, Fabric26GameObjectRenderer.entityScale(20, 40, 2, 1), 0.001f);
+        assertEquals(30f, Fabric26GameObjectRenderer.entityScale(38, 38, 0, 0));
+    }
+
+    @Test
+    void unboundRendererSkipsNativeAndPlaceholderHandles() {
+        var renderer = new Fabric26GameObjectRenderer();
+        Rect2f rect = new Rect2f(0, 0, 38, 38);
+        renderer.submitEntity(new Fabric26EntityHandle(null), rect, 0, 0);
+        renderer.submitItem(dev.hiore.components.scene.SceneItems.item(5), rect, 1);
+        renderer.submitFluid(dev.hiore.components.scene.SceneItems.fluid(), rect);
+    }
+
+    @Test
     void failedItemSubmissionRestoresHostPoseAndDepth() {
         Matrix3x2fStack pose = new Matrix3x2fStack(3);
         pose.pushMatrix();

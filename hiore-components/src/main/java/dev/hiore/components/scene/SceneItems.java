@@ -5,9 +5,13 @@ import dev.hiore.components.platform.IGameObjectRenderer.IItemHandle;
 
 /**
  * Plain-data game-object handles for scenes that only need counts/levels (no real ItemStack).
- * Adapters replace them with native handles when real items are available.
+ * Use the SceneBuilder handle overloads to bind actual game objects.
  */
 public final class SceneItems {
+    public static boolean isPlaceholder(Object handle) {
+        return handle instanceof PlainItem || handle instanceof PlainFluid;
+    }
+
     private SceneItems() {
     }
 

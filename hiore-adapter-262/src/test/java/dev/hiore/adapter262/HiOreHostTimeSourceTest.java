@@ -11,6 +11,22 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class HiOreHostTimeSourceTest {
     @Test
+    void sameFrameHitUsesUpdatedBoundsAndResizeDoesNotAdvanceTime() {
+        Rect2f hit = new Rect2f();
+        int[] updates = {0};
+        SceneTickDriver driver = new SceneTickDriver(() -> 1f,
+                viewport -> hit.set(viewport.x(), viewport.y(), updates[0] * 10f, 10f),
+                delta -> updates[0]++);
+        driver.layout(100, 80, 40, 20);
+        assertEquals(0, updates[0]);
+        driver.tick(100, 80, 40, 20);
+        assertEquals(true, hit.contains(35, 35));
+        driver.layout(120, 80, 40, 20);
+        assertEquals(1, updates[0]);
+        assertEquals(true, hit.contains(45, 35));
+    }
+
+    @Test
     void forwardsDeltaUnchangedAndCentresViewport() {
         List<Float> deltas = new ArrayList<>();
         List<Rect2f> layouts = new ArrayList<>();

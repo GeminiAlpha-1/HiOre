@@ -20,38 +20,16 @@ jobs:
           java-version: '25'
       - uses: gradle/actions/setup-gradle@v4
       - run: chmod +x gradlew
-      - run: ./gradlew --no-daemon --console=plain :hiore-adapter-262:standaloneJar :hiore-official-example:jar
-      - name: Verify release jar structure
+      - name: Verify tagged checkout and both artifacts
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          STANDALONE="hiore-adapter-262/build/libs/hiore-${VERSION}-standalone.jar"
-          EXAMPLE="hiore-official-example/build/libs/hiore-official-example-${VERSION}.jar"
-          STANDALONE_LIST="$(jar tf "$STANDALONE")"
-          EXAMPLE_LIST="$(jar tf "$EXAMPLE")"
-          for cls in \
-            dev/hiore/adapter262/Fabric26Pipelines.class \
-            dev/hiore/core/geom/Rect2f.class \
-            dev/hiore/components/platform/ITextSource.class; do
-            if ! printf '%s\n' "$STANDALONE_LIST" | grep -qx "$cls"; then
-              echo "::error::${cls} missing from standalone jar (pure modules are not flattened)"
-              exit 1
-            fi
-          done
-          if printf '%s\n' "$STANDALONE_LIST" | grep -q '^META-INF/jars/'; then
-            echo "::error::standalone jar uses nested META-INF/jars; Fabric does not load bare nested jars"
-            exit 1
-          fi
-          if printf '%s\n' "$EXAMPLE_LIST" | grep -q '^META-INF/jars/'; then
-            echo "::error::example jar must not bundle modules"
-            exit 1
-          fi
-          echo "Release jar structure OK"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          ./gradlew --no-daemon --console=plain --warning-mode fail --rerun-tasks verifyRelease "-PreleaseTag=$GITHUB_REF_NAME"
       - name: Collect release jars
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           SHORT_SHA="$(git rev-parse --short=7 HEAD)"
           MC_VERSION="${VERSION#*+}"
-          mkdir -p dist
+          mkdir dist
           cp "hiore-adapter-262/build/libs/hiore-${VERSION}-standalone.jar" "dist/hiore-${VERSION}.jar"
           cp "hiore-official-example/build/libs/hiore-official-example-${VERSION}.jar" \
             "dist/HiOreOfficialExample+${SHORT_SHA}-${MC_VERSION}.jar"
@@ -60,10 +38,20 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          cat > release-notes.txt <<'NOTES'
+          Minecraft Java 26.2 · Fabric Loader 0.19.3+ · Fabric API · Java 25
+
+          - 新增只读 HUD 挂载、真实物品与流体及实体绑定、主题化图标按钮和布局参数。
+          - 修复宿主裁剪与输入焦点、浮层派发、实体预览裁切、折叠闪动及滚动区翻页。
+          - 优化帧更新顺序与文本缓存，加入独立 jar 消费和发布检查。
+
+          将 hiore 前置包放入 mods。可选的 HiOreOfficialExample 示例包需要与前置包一起安装。
+          [接入与更新说明](https://github.com/GeminiAlpha-1/HiOre/wiki/Versioning)
+          NOTES
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/*.jar --clobber
           else
             gh release create "$GITHUB_REF_NAME" dist/*.jar \
               --title "HiOre ${GITHUB_REF_NAME#v}" \
-              --generate-notes
+              --verify-tag --notes-file release-notes.txt --generate-notes
           fi

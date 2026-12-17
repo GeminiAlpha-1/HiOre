@@ -105,6 +105,7 @@ public final class OreTokens {
 
         builder.override(AssetKey.PANEL_NINE_SLICE, "hiore:panel_nine_slice");
         builder.override(AssetKey.SHADER_SDF_UI, "hiore:sdf_ui");
+        builder.override(AssetKey.ICON_BUTTON_TEXTURE, "hiore:missing");
         builder.override(SoundRole.CLICK, "click");
         builder.override(SoundRole.TOGGLE_ON, "toggle_on");
         builder.override(SoundRole.TOGGLE_OFF, "toggle_off");

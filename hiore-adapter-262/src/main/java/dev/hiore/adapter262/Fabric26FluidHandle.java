@@ -13,7 +13,6 @@ public final class Fabric26FluidHandle implements IFluidHandle {
     private final Identifier stillTexture;
     private final int tint;
     private final SpriteId spriteId;
-    private TextureAtlasSprite sprite;
 
     public Fabric26FluidHandle(Identifier stillTexture, int tint) {
         this.stillTexture = stillTexture;
@@ -30,9 +29,7 @@ public final class Fabric26FluidHandle implements IFluidHandle {
     }
 
     public TextureAtlasSprite sprite() {
-        if (sprite == null) {
-            sprite = Minecraft.getInstance().getAtlasManager().get(spriteId);
-        }
-        return sprite;
+        // Atlas contents are replaced on resource reload. Keep only the stable sprite id.
+        return Minecraft.getInstance().getAtlasManager().get(spriteId);
     }
 }

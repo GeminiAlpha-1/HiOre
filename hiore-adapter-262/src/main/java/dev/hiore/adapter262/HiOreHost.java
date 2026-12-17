@@ -6,6 +6,7 @@ import dev.hiore.components.OreModSwitcherDrawer;
 import dev.hiore.components.OreWidget;
 import dev.hiore.components.OverlayManager;
 import dev.hiore.components.platform.IInputEvent;
+import dev.hiore.components.platform.IInputSink;
 import dev.hiore.components.platform.InputEvent;
 import dev.hiore.components.scene.SceneInstance;
 import dev.hiore.components.scene.SceneModel;
@@ -27,6 +28,7 @@ import java.util.List;
  */
 public final class HiOreHost {
     private static final Logger LOG = LoggerFactory.getLogger("hiore-adapter");
+    private static HiOreHost[] hudHosts = new HiOreHost[0];
     private static final HostTable<Screen, HiOreHost> MOUNTED = new HostTable<>();
 
     static {
@@ -40,7 +42,7 @@ public final class HiOreHost {
         ScreenEvents.AFTER_INIT.register((client, screen, width, height) -> {
             for (HiOreHost host : MOUNTED.snapshot()) {
                 if (host.screen == screen && host.onAfterInit()) {
-                    host.tick();
+                    host.prepare(false);
                     LOG.info("[hiore] scene host rebound after resize {}x{}", width, height);
                 }
             }
@@ -111,6 +113,25 @@ public final class HiOreHost {
                     screen.getClass().getSimpleName());
             return existing;
         }
+        return create(screen, scene, theme, modelPreviewRenderer);
+    }
+
+    /** Mount a display-only HUD scene. The caller owns its lifetime. */
+    public static HiOreHost mountHud(SceneModel scene) {
+        return create(null, scene, scene.theme(), null);
+    }
+
+    static void renderHud(net.minecraft.client.gui.GuiGraphicsExtractor extractor, float delta) {
+        for (HiOreHost host : hudHosts) {
+            if (host.isMounted()) {
+                host.prepare(true);
+                host.fabricHost.renderHud(extractor, delta);
+            }
+        }
+    }
+
+    private static HiOreHost create(Screen screen, SceneModel scene, OreTheme theme,
+                                    IModelPreviewRenderer modelPreviewRenderer) {
         Fabric26TextSource textSource = new Fabric26TextSource();
         Fabric26TextMeasurer measurer = new Fabric26TextMeasurer(textSource, theme);
         Fabric26GameObjectRenderer gameObjects = new Fabric26GameObjectRenderer();
@@ -120,8 +141,12 @@ public final class HiOreHost {
                 new Fabric26Clipboard(), new Fabric26SoundBridge(), new Fabric26KeybindBridge(),
                 timeSource, gameObjects)
                 .setResourceProvider(new Fabric26ResourceProvider(theme));
+        if (screen != null) {
+            context.setTextInputFactory(limit -> new Fabric26TextFieldHost(screen, limit));
+        }
         SceneInstance instance = scene.instantiate(context);
         ComponentTree tree = instance.tree();
+        tree.clearFocus();
         boolean contain = scene.fitPolicy() == dev.hiore.api.FitPolicy.CONTAIN;
         int preferredGuiScale = scene.preferredGuiScale();
         SceneTickDriver driver = new SceneTickDriver(timeSource, instance::layout, instance::update,
@@ -143,16 +168,22 @@ public final class HiOreHost {
                         tree.renderBackground(ctx);
                         tree.renderForeground(ctx);
                     }
-                }, event -> dispatchInput(tree, event, driver, contain), gameObjects);
+                }, (IInputSink.Routing) event -> dispatchInput(tree, event, driver, contain), gameObjects);
+        fabricHost.managePointerInScene();
         fabricHost.setPreferredGuiScale(preferredGuiScale);
         HiOreHost host = new HiOreHost(screen, instance, fabricHost, gameObjects,
                 scene.width(), scene.height(), driver, contain, preferredGuiScale, context);
-        MOUNTED.addIfAbsent(screen, host);
         host.lifecycle.mount();
-        host.bindScreenHooks();
-        fabricHost.attach();
-        host.tick();
-        LOG.info("[hiore] scene mounted on {}", screen.getClass().getSimpleName());
+        if (screen == null) {
+            HiOreHost[] next = java.util.Arrays.copyOf(hudHosts, hudHosts.length + 1);
+            next[next.length - 1] = host;
+            hudHosts = next;
+        } else {
+            MOUNTED.addIfAbsent(screen, host);
+            host.bindScreenHooks();
+            fabricHost.attach();
+        }
+        host.prepare(false);
         return host;
     }
 
@@ -196,6 +227,12 @@ public final class HiOreHost {
             return;
         }
         lifecycle.detach();
+        scene.tree().clearFocus();
+        if (screen == null) {
+            hudHosts = java.util.Arrays.stream(hudHosts).filter(host -> host != this)
+                    .toArray(HiOreHost[]::new);
+            return;
+        }
         hooks.invalidate();
         MOUNTED.remove(screen, this);
         fabricHost.detach();
@@ -222,17 +259,26 @@ public final class HiOreHost {
         }
         hooks.bind(
                 () -> ScreenEvents.beforeExtract(screen).register(
-                        (s, extractor, mouseX, mouseY, tickDelta) -> tick()),
+                        (s, extractor, mouseX, mouseY, tickDelta) -> {
+                            if (isMounted()) {
+                                prepare(true);
+                                fabricHost.dispatchPassivePointer(mouseX, mouseY);
+                            }
+                        }),
                 () -> ScreenEvents.remove(screen).register(s -> unmount()));
     }
 
-    private void tick() {
+    private void prepare(boolean advance) {
         if (!lifecycle.isMounted()) {
             return;
         }
         int previousScale = OreGuiScale.pushScope(preferredGuiScale);
         try {
-            driver.tick(OreGuiScale.width(), OreGuiScale.height(), sceneWidth, sceneHeight);
+            if (advance) {
+                driver.tick(OreGuiScale.width(), OreGuiScale.height(), sceneWidth, sceneHeight);
+            } else {
+                driver.layout(OreGuiScale.width(), OreGuiScale.height(), sceneWidth, sceneHeight);
+            }
         } finally {
             OreGuiScale.popScope(previousScale);
         }

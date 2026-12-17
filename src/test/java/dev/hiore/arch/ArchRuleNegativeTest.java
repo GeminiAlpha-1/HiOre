@@ -4,6 +4,8 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import dev.hiore.adapter262.fixture.AdapterInternalLeak;
 import dev.hiore.components.fixture.BareFloatWidget;
+import dev.hiore.components.fixture.SceneBuilder;
+import dev.hiore.components.fixture.OreIconButton;
 import dev.hiore.components.fixture.ComponentsInternalLeak;
 import dev.hiore.components.internal.InternalLeakTarget;
 import dev.hiore.consumertest.ConsumerComponentLeak;
@@ -86,6 +88,26 @@ class ArchRuleNegativeTest {
         JavaClasses classes = IMPORTER.importClasses(BareFloatWidget.class);
         assertThrows(AssertionError.class,
                 () -> ModuleBoundaryTest.publicConstructorsAvoidBareFloatDimensions.check(classes));
+    }
+
+    @Test
+    void sceneAndIconGuardAcceptsProductionTokens() {
+        var classes = IMPORTER.importClasses(dev.hiore.components.scene.SceneBuilder.class,
+                dev.hiore.components.OreIconButton.class);
+        assertDoesNotThrow(() -> ModuleBoundaryTest.sceneAndIconTokens.check(classes));
+    }
+
+    @Test
+    void sceneAndIconGuardRejectsRawOverloadsAndResourceStrings() {
+        var classes = IMPORTER.importClasses(SceneBuilder.class, OreIconButton.class);
+        var violations = ModuleBoundaryTest.sceneAndIconTokens.evaluate(classes).getFailureReport().getDetails();
+        org.junit.jupiter.api.Assertions.assertEquals(4, violations.size(), violations.toString());
+    }
+
+    @Test
+    void incompleteApiFailsCompatibilityGuard() {
+        var classes = IMPORTER.importClasses(dev.hiore.components.OreIconButton.class);
+        assertThrows(AssertionError.class, () -> ModuleBoundaryTest.legacySceneApiRemainsCallable(classes));
     }
 
     @Test

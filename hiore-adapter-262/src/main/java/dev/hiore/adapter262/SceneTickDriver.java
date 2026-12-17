@@ -5,7 +5,7 @@ import dev.hiore.components.platform.ITimeSource;
 import dev.hiore.core.geom.Rect2f;
 
 /**
- * Per-frame driver shared by {@link HiOreHost}: computes the fit transform, lays the scene out and
+ * Per-frame driver shared by {@link HiOreHost}: updates the scene before resolving this frame’s layout and
  * forwards the platform delta unchanged. {@link FitPolicy#NONE} keeps the original 1:1 centred
  * behaviour; {@link FitPolicy#CONTAIN} uniformly scales the base canvas to fit the viewport while
  * always laying the tree out at its logical size (never shrinking sceneWidth/sceneHeight, which
@@ -43,6 +43,11 @@ final class SceneTickDriver {
     }
 
     void tick(float viewportWidth, float viewportHeight, float sceneWidth, float sceneHeight) {
+        updateSink.update(timeSource.deltaSeconds());
+        layout(viewportWidth, viewportHeight, sceneWidth, sceneHeight);
+    }
+
+    void layout(float viewportWidth, float viewportHeight, float sceneWidth, float sceneHeight) {
         if (fitPolicy == FitPolicy.CONTAIN) {
             float availW = Math.max(1f, viewportWidth - fitMargin * 2f);
             float availH = Math.max(1f, viewportHeight - fitMargin * 2f);
@@ -61,7 +66,6 @@ final class SceneTickDriver {
             viewport.set(offsetX, offsetY, sceneWidth, sceneHeight);
         }
         layoutSink.layout(viewport);
-        updateSink.update(timeSource.deltaSeconds());
     }
 
     Rect2f viewport() {

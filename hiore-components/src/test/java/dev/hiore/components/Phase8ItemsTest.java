@@ -1,5 +1,7 @@
 package dev.hiore.components;
 
+import dev.hiore.api.SceneSize;
+import dev.hiore.components.scene.SceneBuilder;
 import dev.hiore.components.platform.IGameObjectRenderer;
 import dev.hiore.components.platform.IGameObjectRenderer.IItemHandle;
 import dev.hiore.components.platform.IRenderContext;
@@ -14,10 +16,68 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class Phase8ItemsTest {
+    @Test
+    void sceneForwardsLiveHandlesAndSnapshotsGridOrder() {
+        RecordingRenderer renderer = new RecordingRenderer();
+        FakeItem item = new FakeItem(false, 3, false, 0, 0);
+        var fluid = new IGameObjectRenderer.IFluidHandle() { };
+        var entity = new IGameObjectRenderer.IEntityHandle() { };
+        List<IItemHandle> cells = new ArrayList<>();
+        cells.add(item);
+        cells.add(null);
+        var model = SceneBuilder.create(SceneSize.MEDIUM).itemSlot(item).itemGrid(2, cells)
+                .fluidSlot(fluid, 0.5f).entityPreview(entity).build();
+        cells.clear();
+        var scene = model.instantiate(TestFixtures.context(renderer));
+        scene.layout(new Rect2f(0, 0, model.width(), model.height()));
+        item.count = 7;
+        scene.update(0);
+        scene.tree().renderBackground(new RecordingContext());
+        assertTrue(scene.tree().failures().isEmpty());
+        assertEquals(2, renderer.submissions);
+        assertSame(item, renderer.last);
+        var grid = (OreItemGrid) scene.root().children().get(1);
+        assertEquals(2, grid.slots().size());
+        assertEquals(7, grid.slots().getFirst().count());
+        assertSame(entity, renderer.entity);
+        assertSame(fluid, renderer.fluid);
+        var slot = (OreFluidSlot) scene.root().children().get(2);
+        assertEquals((slot.bounds().height() - 2) / 2, renderer.fluidRect.height(), 0.001f);
+        assertEquals(slot.bounds().y() + slot.bounds().height() - 1,
+                renderer.fluidRect.y() + renderer.fluidRect.height(), 0.001f);
+        slot.setLevel(0);
+        renderer.fluid = null;
+        slot.renderBackground(new RecordingContext());
+        assertNull(renderer.fluid);
+    }
+
+    @Test
+    void missingHandlesAndAbsentRendererKeepSceneUsable() {
+        var model = SceneBuilder.create(SceneSize.MEDIUM).itemSlot(null)
+                .fluidSlot(null, 1f).entityPreview().build();
+        RecordingRenderer renderer = new RecordingRenderer();
+        var scene = model.instantiate(TestFixtures.context(renderer));
+        scene.layout(new Rect2f(0, 0, model.width(), model.height()));
+        scene.update(0);
+        scene.tree().renderBackground(new RecordingContext());
+        assertTrue(scene.tree().failures().isEmpty());
+        assertEquals(0, renderer.submissions);
+        assertNull(renderer.entity);
+        assertNull(renderer.fluid);
+        var plain = SceneBuilder.create(SceneSize.MEDIUM).itemSlot(5, false, 0, 0)
+                .fluidSlot(0.5f).entityPreview().build().instantiate(TestFixtures.context());
+        plain.layout(new Rect2f(0, 0, model.width(), model.height()));
+        plain.update(0);
+        plain.tree().renderBackground(new RecordingContext());
+        assertTrue(plain.tree().failures().isEmpty());
+        assertEquals(5, ((OreItemSlot) plain.root().children().getFirst()).count());
+    }
+
     @Test
     void slotSnapshotsItemState() {
         ComponentContext context = TestFixtures.context();
@@ -153,6 +213,9 @@ class Phase8ItemsTest {
 
     private static final class RecordingRenderer implements IGameObjectRenderer {
         private int submissions;
+        private IFluidHandle fluid;
+        private IEntityHandle entity;
+        private final Rect2f fluidRect = new Rect2f();
         private IItemHandle last;
         private float lastScale;
         private final Rect2f lastRect = new Rect2f();
@@ -167,12 +230,13 @@ class Phase8ItemsTest {
 
         @Override
         public void submitFluid(IFluidHandle handle, Rect2f rect) {
-            throw new UnsupportedOperationException("not used in item tests");
+            fluid = handle;
+            fluidRect.set(rect);
         }
 
         @Override
         public void submitEntity(IEntityHandle handle, Rect2f rect, float yaw, float pitch) {
-            throw new UnsupportedOperationException("not used in item tests");
+            entity = handle;
         }
     }
 

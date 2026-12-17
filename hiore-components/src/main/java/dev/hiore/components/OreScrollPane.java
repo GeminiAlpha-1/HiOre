@@ -29,6 +29,7 @@ public final class OreScrollPane extends OreWidget {
     private float scrollY;
     private float idle = IDLE_SECONDS + FADE_SECONDS;
     private boolean draggingThumb;
+    private boolean focused;
     private float dragOffset;
 
     public OreScrollPane(ComponentContext context, OreWidget content, ScrollBarPolicy policy) {
@@ -76,6 +77,17 @@ public final class OreScrollPane extends OreWidget {
             content.style().minHeight(target);
             markDirty();
         }
+        scrollBy(0f);
+    }
+
+    @Override
+    public boolean isFocused() {
+        return focused;
+    }
+
+    @Override
+    public void setFocused(boolean focused) {
+        this.focused = focused;
     }
 
     public OreWidget content() {
@@ -201,7 +213,7 @@ public final class OreScrollPane extends OreWidget {
             float trackX = bounds().x() + bounds().width() - SCROLLBAR_TRACK_W - Border.HAIRLINE.value();
             fill(ctx, ColorRole.SCROLL_TRACK, trackX, bounds().y() + Border.HAIRLINE.value(),
                     SCROLLBAR_TRACK_W, bounds().height() - Border.THICK.value());
-            fill(ctx, draggingThumb ? ColorRole.SCROLL_THUMB_HOVER : ColorRole.SCROLL_THUMB,
+            fill(ctx, draggingThumb || focused ? ColorRole.SCROLL_THUMB_HOVER : ColorRole.SCROLL_THUMB,
                     thumb.x(), thumb.y(), thumb.width(), thumb.height());
         } finally {
             ctx.popOpacity();
@@ -239,7 +251,7 @@ public final class OreScrollPane extends OreWidget {
         return policy != ScrollBarPolicy.HIDDEN && scrollable();
     }
 
-    private boolean scrollable() {
+    boolean scrollable() {
         return contentHeight() > bounds().height() + 0.5f;
     }
 

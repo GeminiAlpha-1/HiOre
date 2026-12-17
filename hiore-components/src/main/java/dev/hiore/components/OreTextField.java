@@ -21,10 +21,19 @@ public final class OreTextField extends OreInteractive {
     private final Deque<String> undo = new ArrayDeque<>();
     private final ITextInputHost inputHost;
     private int caret;
+    private int shownCaret = -1;
+    private int generation;
+    private String shownValue = "";
+    private String shownPreedit = "";
+    private IText display;
+    private TextMetrics metrics;
+    private float caretWidth;
     private float blinkElapsed;
 
     public OreTextField(ComponentContext context, InputValidation validation, int maxLength) {
-        this(context, validation, maxLength, null);
+        this(context, validation, maxLength,
+                validation == InputValidation.TEXT || validation == InputValidation.SEARCH
+                        ? context.createTextInput(maxLength) : null);
     }
 
     public OreTextField(ComponentContext context, InputValidation validation, int maxLength,
@@ -66,6 +75,9 @@ public final class OreTextField extends OreInteractive {
         super.setFocused(focused);
         blinkElapsed = 0f;
         if (inputHost != null) {
+            if (!focused) {
+                syncFromHost();
+            }
             inputHost.setFocused(focused);
         }
         if (focused) {
@@ -83,6 +95,10 @@ public final class OreTextField extends OreInteractive {
 
     @Override
     public void update(float deltaSeconds) {
+        if (isFocused() && inputHost != null && inputHost.nativeFocused()) {
+            syncFromHost();
+        }
+        refreshDisplay();
         blinkElapsed += deltaSeconds;
         super.update(deltaSeconds);
     }
@@ -100,7 +116,7 @@ public final class OreTextField extends OreInteractive {
         if (inputHost != null) {
             if (inputHost.nativeFocused()) {
                 syncFromHost();
-                return true;
+                return false;
             }
             boolean handled = inputHost.keyPressed(key, modifiers);
             syncFromHost();
@@ -167,7 +183,7 @@ public final class OreTextField extends OreInteractive {
         if (inputHost != null) {
             if (inputHost.nativeFocused()) {
                 syncFromHost();
-                return true;
+                return false;
             }
             boolean handled = inputHost.charTyped(codepoint);
             syncFromHost();
@@ -183,6 +199,9 @@ public final class OreTextField extends OreInteractive {
 
     private void syncFromHost() {
         String next = inputHost.value();
+        if (next.contentEquals(value) && caret == inputHost.cursorPosition()) {
+            return;
+        }
         value.setLength(0);
         value.append(next);
         caret = Math.min(inputHost.cursorPosition(), value.length());
@@ -241,25 +260,41 @@ public final class OreTextField extends OreInteractive {
         drawFocus(ctx);
     }
 
-    @Override
-    public void renderForeground(IRenderContext ctx) {
+    private void refreshDisplay() {
+        int nextGeneration = context.textSource().generation();
+        String preedit = inputHost == null || !isFocused() ? "" : inputHost.preeditText();
+        if (generation == nextGeneration && shownCaret == caret && shownValue.contentEquals(value)
+                && shownPreedit.equals(preedit)) {
+            return;
+        }
+        generation = nextGeneration;
+        shownCaret = caret;
+        shownPreedit = preedit;
         String current = value.toString();
+        shownValue = current;
         int caretPos = Math.min(caret, current.length());
-        String preedit = inputHost == null ? "" : inputHost.preeditText();
         String presented = preedit.isEmpty() ? current
                 : current.substring(0, caretPos) + preedit + current.substring(caretPos);
-        IText display = new LiteralText(presented);
+        display = new LiteralText(presented);
+        metrics = context.textMeasurer().measure(display, TypeRole.BODY, 0f);
+        int end = caretPos + preedit.length();
+        caretWidth = end == presented.length() ? metrics.width() : context.textMeasurer()
+                .measure(new LiteralText(presented.substring(0, end)), TypeRole.BODY, 0f).width();
+    }
+
+    @Override
+    public void renderForeground(IRenderContext ctx) {
+        if (metrics == null) {
+            return;
+        }
         ColorRole color = isEnabled() ? ColorRole.TEXT_PRIMARY : ColorRole.TEXT_DISABLED;
-        TextMetrics metrics = context.textMeasurer().measure(display, TypeRole.BODY, 0f);
         text(ctx, display, bounds().x() + (Border.THICK.value() + Border.HAIRLINE.value()),
                 textCenterY(bounds().y() + Border.HAIRLINE.value(), Math.max(Border.HAIRLINE.value(), bounds().height() - Border.THICK.value()), metrics),
                 TypeRole.BODY, color);
         if (isFocused()) {
             float period = Motion.CARET_BLINK.millis() / 1000f;
             if ((blinkElapsed % (period * Border.THICK.value())) < period) {
-                String before = presented.substring(0, caretPos + preedit.length());
-                float caretX = bounds().x() + (Border.THICK.value() + Border.HAIRLINE.value())
-                        + context.textMeasurer().measure(new LiteralText(before), TypeRole.BODY, 0f).width();
+                float caretX = bounds().x() + Border.THICK.value() + Border.HAIRLINE.value() + caretWidth;
                 fill(ctx, ColorRole.CARET, caretX, bounds().y() + Space.XS.value(), Border.HAIRLINE.value(), Space.MD.value());
             }
         }

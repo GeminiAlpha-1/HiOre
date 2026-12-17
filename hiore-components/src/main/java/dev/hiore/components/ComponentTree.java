@@ -19,7 +19,14 @@ public final class ComponentTree {
 
     private final List<WidgetFailure> rootFailures = new ArrayList<>();
     private OreWidget focused;
+    private boolean autoFocus = true;
     private OreWidget captured;
+
+    /** Embedded scenes can yield keyboard focus until clicked or tabbed into. */
+    public void clearFocus() {
+        autoFocus = false;
+        setFocused(null);
+    }
     private OreWidget hovered;
 
     public ComponentTree(OreWidget root) {
@@ -57,6 +64,12 @@ public final class ComponentTree {
         try {
             engine.compute(viewport);
             root.syncFrames();
+            // A scroll pane can discover a smaller natural minimum during frame sync.
+            // Resolve that change before hit testing, with a bounded second pass.
+            if (root.layoutNode().isDirty()) {
+                engine.compute(viewport);
+                root.syncFrames();
+            }
         } catch (Throwable throwable) {
             if (rootFailures.isEmpty()) {
                 rootFailures.add(new WidgetFailure(root, "layout", throwable));
@@ -67,12 +80,9 @@ public final class ComponentTree {
         }
         overlayManager.layout(viewport);
         collectFocusables(root);
-        if (focused != null && focused.isQuarantined()) {
-            focused = null;
-        }
         if (!focusables.contains(focused)) {
-            focused = null;
-            if (!focusables.isEmpty()) {
+            setFocused(null);
+            if (autoFocus && !focusables.isEmpty()) {
                 setFocused(focusables.get(0));
             }
         }
@@ -153,6 +163,7 @@ public final class ComponentTree {
             case POINTER_DOWN -> {
                 OreWidget target = root.hitTest(event.x(), event.y());
                 if (target == null) {
+                    clearFocus();
                     return false;
                 }
                 updateHover(target);
@@ -165,6 +176,16 @@ public final class ComponentTree {
                 }
                 if (focusable) {
                     setFocused(target);
+                } else {
+                    OreWidget parent = target.parent();
+                    while (parent != null && !(parent instanceof OreScrollPane pane && pane.scrollable())) {
+                        parent = parent.parent();
+                    }
+                    if (parent == null) {
+                        clearFocus();
+                    } else {
+                        setFocused(parent);
+                    }
                 }
                 boolean capture;
                 try {
@@ -176,7 +197,7 @@ public final class ComponentTree {
                 if (capture) {
                     captured = target;
                 }
-                return true;
+                return capture;
             }
             case POINTER_MOVE -> {
                 if (captured != null) {
@@ -265,9 +286,16 @@ public final class ComponentTree {
         if (event.code() == KeyCodes.TAB) {
             return focusNext((event.modifiers() & SHIFT_MODIFIER) != 0);
         }
+        if (focused instanceof OreTextField && (event.code() == KeyCodes.LEFT || event.code() == KeyCodes.RIGHT)) {
+            return dispatchFocusedKey(event);
+        }
         if (isDirection(event.code())) {
             return focusDirectional(focusables, event.code());
         }
+        return dispatchFocusedKey(event);
+    }
+
+    private boolean dispatchFocusedKey(IInputEvent event) {
         if (focused == null) {
             return false;
         }
@@ -313,7 +341,7 @@ public final class ComponentTree {
         if (focusables.isEmpty()) {
             return false;
         }
-        int index = focused == null ? -1 : focusables.indexOf(focused);
+        int index = focused == null ? (reverse ? 0 : -1) : focusables.indexOf(focused);
         int step = reverse ? -1 : 1;
         int next = Math.floorMod(index + step, focusables.size());
         setFocused(focusables.get(next));
@@ -422,8 +450,9 @@ public final class ComponentTree {
             return;
         }
         try {
-            for (OreWidget child : widget.children()) {
-                collect(child);
+            List<OreWidget> children = widget.children();
+            for (int i = 0; i < children.size(); i++) {
+                collect(children.get(i));
             }
         } catch (Throwable throwable) {
             widget.quarantine("children", throwable);

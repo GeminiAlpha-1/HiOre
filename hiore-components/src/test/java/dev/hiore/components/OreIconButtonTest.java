@@ -3,6 +3,10 @@ package dev.hiore.components;
 import dev.hiore.components.platform.IRenderContext;
 import dev.hiore.components.platform.IText;
 import dev.hiore.core.geom.Rect2f;
+import dev.hiore.components.scene.SceneBuilder;
+import dev.hiore.theme.AssetKey;
+import dev.hiore.theme.SizeToken;
+import dev.hiore.theme.Space;
 import dev.hiore.theme.ColorRole;
 import dev.hiore.theme.OreTokens;
 import dev.hiore.theme.TypeRole;
@@ -11,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -23,6 +28,40 @@ class OreIconButtonTest {
         tree.layout(new Rect2f(0f, 0f, size, size));
         tree.layout(new Rect2f(0f, 0f, size, size));
         return button;
+    }
+
+    @Test
+    void sceneUsesThemeOverridesAndKeepsLegacyValuesIndependent() {
+        var theme = OreTokens.DARK.derive()
+                .override(AssetKey.ICON_BUTTON_TEXTURE, "example:textures/gui/menu.png")
+                .override(SizeToken.ICON_MD, 16)
+                .override(Space.XXS, 4).build();
+        var base = TestFixtures.context();
+        var context = new ComponentContext(theme, base.textSource(), base.textMeasurer(), base.clipboard(),
+                base.sound(), base.keybind(), base.time(), base.gameObjectRenderer());
+        var builder = SceneBuilder.create(SizeToken.SCENE_WIDE, SizeToken.SCENE_WIDE)
+                .fitMargin(Space.XXS).theme(theme)
+                .iconButton(AssetKey.ICON_BUTTON_TEXTURE, SizeToken.ICON_MD, null)
+                .box(SizeToken.ICON_MD, SizeToken.ICON_MD,
+                        SceneBuilder.column().iconButton(OreIcons.MENU, SizeToken.ICON_MD, null));
+        var scene = builder.build();
+        assertEquals(4f, scene.fitMargin());
+        assertEquals(1f, builder.fitMargin(1f).build().fitMargin());
+        var root = scene.instantiate(context).root();
+        var button = (OreIconButton) root.children().getFirst();
+        assertEquals(16f, button.style().width());
+        assertEquals(16f, root.children().getLast().style().height());
+        laidOut(button, 16);
+        assertTrue(button.contains(-3, 0));
+        button.setHitPadding(Space.NONE);
+        assertNull(button.hitTest(-1, 0));
+        RecordingContext ctx = new RecordingContext();
+        button.renderBackground(ctx);
+        assertEquals("example:textures/gui/menu.png", ctx.lastTextureId);
+        button.setIconKey(OreIcons.MENU).renderBackground(ctx);
+        assertEquals(1, ctx.textureCount);
+        button.setTexture(AssetKey.ICON_BUTTON_TEXTURE).renderBackground(ctx);
+        assertEquals(2, ctx.textureCount);
     }
 
     @Test

@@ -2,7 +2,9 @@ package dev.hiore.adapter262;
 
 import dev.hiore.components.platform.IGameObjectRenderer;
 import dev.hiore.components.platform.IModelPreviewHandle;
+import dev.hiore.components.scene.SceneItems;
 import dev.hiore.core.geom.Rect2f;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -30,7 +32,7 @@ public final class Fabric26GameObjectRenderer implements IGameObjectRenderer {
     // thread (issue 13, page 7).
     private static final Set<Class<?>> WARNED_ITEMS = ConcurrentHashMap.newKeySet();
     private static final Set<Class<?>> WARNED_FLUIDS = ConcurrentHashMap.newKeySet();
-    private static final Class<?> NULL_HANDLE = Void.class;
+    private static final Set<Class<?>> WARNED_ENTITIES = ConcurrentHashMap.newKeySet();
     private static final float UNIT_SCALE = 1f;
     private static final float GUI_ENTITY_SCALE = 30f;
     private static final float PI = (float) Math.PI;
@@ -94,11 +96,17 @@ public final class Fabric26GameObjectRenderer implements IGameObjectRenderer {
 
     @Override
     public void submitItem(IItemHandle handle, Rect2f rect, float scale) {
+        if (extractor == null || handle == null || rect.isEmpty()) {
+            return;
+        }
         if (!(handle instanceof Fabric26ItemHandle item)) {
             warnUnsupported(WARNED_ITEMS, handle, "item");
             return;
         }
-        GuiGraphicsExtractor target = requireExtractor();
+        GuiGraphicsExtractor target = extractor;
+        if (item.isEmpty()) {
+            return;
+        }
         drawItem(target.pose(), rect, scale, target, item.stack());
     }
 
@@ -118,27 +126,39 @@ public final class Fabric26GameObjectRenderer implements IGameObjectRenderer {
 
     @Override
     public void submitFluid(IFluidHandle handle, Rect2f rect) {
+        if (extractor == null || handle == null || rect.isEmpty()) {
+            return;
+        }
         if (!(handle instanceof Fabric26FluidHandle fluid)) {
             warnUnsupported(WARNED_FLUIDS, handle, "fluid");
             return;
         }
-        requireExtractor().blitSprite(RenderPipelines.GUI_TEXTURED, fluid.sprite(),
+        TextureAtlasSprite sprite = fluid.sprite();
+        if (sprite == null || !fluid.stillTexture().equals(sprite.contents().name())) {
+            return;
+        }
+        extractor.blitSprite(RenderPipelines.GUI_TEXTURED, sprite,
                 Math.round(rect.x()), Math.round(rect.y()),
-                Math.round(rect.width()), Math.round(rect.height()));
+                Math.round(rect.width()), Math.round(rect.height()), fluid.tint());
     }
 
     @Override
     public void submitEntity(IEntityHandle handle, Rect2f rect, float yaw, float pitch) {
+        if (extractor == null || handle == null || rect.isEmpty()) {
+            return;
+        }
         if (!(handle instanceof Fabric26EntityHandle entityHandle)) {
-            LOG.warn("[hiore] unsupported entity handle: {}",
-                    handle == null ? "null" : handle.getClass().getName());
+            warnUnsupported(WARNED_ENTITIES, handle, "entity");
             return;
         }
         if (rect.width() < 1f || rect.height() < 1f) {
             return;
         }
-        GuiGraphicsExtractor target = requireExtractor();
+        GuiGraphicsExtractor target = extractor;
         Entity entity = entityHandle.entity();
+        if (entity == null || entity.isRemoved()) {
+            return;
+        }
         EntityRenderDispatcher dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
         EntityRenderer<? super Entity, ?> renderer = dispatcher.getRenderer(entity);
         EntityRenderState state = renderer.createRenderState(entity, 1f);
@@ -171,8 +191,20 @@ public final class Fabric26GameObjectRenderer implements IGameObjectRenderer {
         int top = Math.round(mapped.y() * oreScale);
         int right = left + Math.round(mapped.width() * oreScale);
         int bottom = top + Math.round(mapped.height() * oreScale);
-        target.entity(state, GUI_ENTITY_SCALE, origin, rotation, pitchRotation,
+        float scale = entityScale(rect.width(), rect.height(), state.boundingBoxWidth, state.boundingBoxHeight);
+        target.entity(state, scale * fitScale * oreScale, origin, rotation, pitchRotation,
                 left, top, right, bottom);
+    }
+
+    static float entityScale(float width, float height, float bodyWidth, float bodyHeight) {
+        float scale = GUI_ENTITY_SCALE;
+        if (bodyWidth > 0f) {
+            scale = Math.min(scale, width * 0.9f / bodyWidth);
+        }
+        if (bodyHeight > 0f) {
+            scale = Math.min(scale, height * 0.9f / bodyHeight);
+        }
+        return scale;
     }
 
     @Override
@@ -202,17 +234,8 @@ public final class Fabric26GameObjectRenderer implements IGameObjectRenderer {
     }
 
     private static void warnUnsupported(Set<Class<?>> warned, Object handle, String kind) {
-        Class<?> type = handle == null ? NULL_HANDLE : handle.getClass();
-        if (warned.add(type)) {
-            LOG.warn("[hiore] unsupported {} handle: {}", kind,
-                    handle == null ? "null" : type.getName());
+        if (!SceneItems.isPlaceholder(handle) && warned.add(handle.getClass())) {
+            LOG.warn("[hiore] unsupported {} handle: {}", kind, handle.getClass().getName());
         }
-    }
-
-    private GuiGraphicsExtractor requireExtractor() {
-        if (extractor == null) {
-            throw new IllegalStateException("game object renderer is not bound to a render pass");
-        }
-        return extractor;
     }
 }

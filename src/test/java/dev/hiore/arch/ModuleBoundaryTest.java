@@ -2,7 +2,10 @@ package dev.hiore.arch;
 
 import com.tngtech.archunit.base.DescribedPredicate;
 import com.tngtech.archunit.core.domain.JavaClass;
+import com.tngtech.archunit.core.domain.JavaCodeUnit;
 import com.tngtech.archunit.core.domain.JavaConstructor;
+import com.tngtech.archunit.core.domain.JavaModifier;
+import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaParameter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.core.importer.Location;
@@ -13,6 +16,15 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.constructors;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
@@ -119,6 +131,76 @@ class ModuleBoundaryTest {
             .should().dependOnClassesThat(IS_RENDER_CONTEXT)
             .allowEmptyShould(true);
 
+    // Pin the owner, name and JVM descriptor, including return type. A new overload needs review.
+    private static final Set<String> LEGACY = legacySignatures();
+
+    private static Set<String> legacySignatures() {
+        try (var input = ModuleBoundaryTest.class.getResourceAsStream("/legacy-scene-signatures.txt")) {
+            if (input == null) {
+                throw new IllegalStateException("Missing scene API baseline");
+            }
+            try (var reader = new BufferedReader(new InputStreamReader(input, StandardCharsets.UTF_8))) {
+                return reader.lines().collect(Collectors.toUnmodifiableSet());
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static String signature(JavaCodeUnit unit) {
+        String prefix = unit.getModifiers().contains(JavaModifier.STATIC) ? "static " : "";
+        return prefix + unit.getOwner().getName() + "." + unit.getName() + unit.getDescriptor();
+    }
+
+    @ArchTest
+    static void legacySceneApiRemainsCallable(JavaClasses imported) {
+        Set<String> missing = new HashSet<>(LEGACY);
+        for (JavaClass type : imported) {
+            if (!type.getModifiers().contains(JavaModifier.PUBLIC)) {
+                continue;
+            }
+            for (JavaCodeUnit unit : type.getCodeUnits()) {
+                if (unit.getModifiers().contains(JavaModifier.PUBLIC)) {
+                    missing.remove(signature(unit));
+                }
+            }
+        }
+        if (!missing.isEmpty()) {
+            throw new AssertionError("Missing public scene signatures: " + missing);
+        }
+    }
+
+    @ArchTest
+    static final ArchRule sceneAndIconTokens = classes()
+            .that().resideInAPackage("dev.hiore.components..")
+            .and(DescribedPredicate.describe("scene builders and icon buttons",
+                    type -> type.getSimpleName().equals("SceneBuilder")
+                            || type.getSimpleName().equals("OreIconButton")))
+            .should(new ArchCondition<JavaClass>("review numeric and resource parameters") {
+                @Override
+                public void check(JavaClass type, ConditionEvents events) {
+                    for (JavaCodeUnit unit : type.getCodeUnits()) {
+                        if (!unit.getModifiers().contains(JavaModifier.PUBLIC)
+                                || unit.getModifiers().contains(JavaModifier.BRIDGE)
+                                || LEGACY.contains(signature(unit))) {
+                            continue;
+                        }
+                        for (JavaParameter parameter : unit.getParameters()) {
+                            JavaClass raw = parameter.getRawType();
+                            while (raw.isArray()) {
+                                raw = raw.getComponentType();
+                            }
+                            if (raw.isEquivalentTo(String.class)
+                                    || raw.isPrimitive() && !raw.isEquivalentTo(boolean.class)
+                                    || raw.isAssignableTo(Number.class)) {
+                                events.add(SimpleConditionEvent.violated(unit, unit.getFullName()
+                                        + " unreviewed raw parameter #" + parameter.getIndex()));
+                            }
+                        }
+                    }
+                }
+            });
+
     /**
      * P26-6: public widget constructors take tokens, not bare float dimensions. Numeric state
      * (slider value, virtual row height) and layout-internal geometry are exempt.
@@ -128,15 +210,12 @@ class ModuleBoundaryTest {
             .that().arePublic()
             .and().areDeclaredInClassesThat().resideInAPackage("dev.hiore.components..")
             .and().areDeclaredInClassesThat().resideOutsideOfPackage("dev.hiore.components.platform..")
-            .and().areDeclaredInClassesThat()
-            .doNotHaveFullyQualifiedName("dev.hiore.components.OreVirtualList")
-            // E3: OreModal custom-content mode takes consumer-supplied dimensions (the spec mandates
-            // `float width, float height`), treated as layout geometry rather than a themed size token.
-            .and().areDeclaredInClassesThat()
-            .doNotHaveFullyQualifiedName("dev.hiore.components.OreModal")
             .should(new ArchCondition<JavaConstructor>("avoid bare float size parameters") {
                 @Override
                 public void check(JavaConstructor constructor, ConditionEvents events) {
+                    if (LEGACY.contains(signature(constructor))) {
+                        return;
+                    }
                     for (JavaParameter parameter : constructor.getParameters()) {
                         if (parameter.getRawType().isPrimitive()
                                 && "float".equals(parameter.getRawType().getName())) {

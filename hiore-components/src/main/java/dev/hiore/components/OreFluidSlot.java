@@ -57,12 +57,12 @@ public final class OreFluidSlot extends OreWidget {
                     w - BORDER * Border.THICK.value(), fillHeight);
             fill(ctx, ColorRole.PROGRESS_FILL_LIP, x + BORDER, y + h - BORDER - fillHeight,
                     w - BORDER * Border.THICK.value(), BORDER);
-        }
-
-        IGameObjectRenderer renderer = context.gameObjectRenderer();
-        if (renderer != null && fluid != null) {
-            fluidRect.set(x + BORDER, y + BORDER, w - BORDER * Border.THICK.value(), h - BORDER * Border.THICK.value());
-            renderer.submitFluid(fluid, fluidRect);
+            IGameObjectRenderer renderer = context.gameObjectRenderer();
+            if (renderer != null && fluid != null) {
+                fluidRect.set(x + BORDER, y + h - BORDER - fillHeight,
+                        w - BORDER * Border.THICK.value(), fillHeight);
+                renderer.submitFluid(fluid, fluidRect);
+            }
         }
 
         float gaugeX = x + BORDER;

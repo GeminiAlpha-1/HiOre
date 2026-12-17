@@ -13,6 +13,8 @@ public final class Fabric26InputBridge {
     private boolean active = true;
     private boolean pointerDown;
     private boolean pointerRefresh;
+    private InputEvent passiveMove;
+    private int consumedButton = -1;
 
     Fabric26InputBridge(IInputSink sink) {
         if (sink == null) {
@@ -36,59 +38,49 @@ public final class Fabric26InputBridge {
         }
         this.sink = sink;
         this.guiScale = Math.max(OreGuiScale.SYNC, guiScale);
-        ScreenMouseEvents.afterMouseClick(screen).register((s, event, handled) -> {
-            if (!active) {
-                return false;
-            }
-            pointerDown = true;
-            dispatchPointer(IInputEvent.Kind.POINTER_DOWN, event.x(), event.y(),
-                    event.button(), event.modifiers());
-            return false;
-        });
-        ScreenMouseEvents.afterMouseRelease(screen).register((s, event, handled) -> {
-            if (!active) {
-                return false;
-            }
-            pointerDown = false;
-            pointerRefresh = true;
-            dispatchPointer(IInputEvent.Kind.POINTER_UP, event.x(), event.y(),
-                    event.button(), event.modifiers());
-            return false;
-        });
-        ScreenMouseEvents.afterMouseDrag(screen).register((s, event, deltaX, deltaY, handled) -> {
-            if (!active) {
-                return false;
-            }
-            dispatchPointer(IInputEvent.Kind.POINTER_MOVE, event.x(), event.y(),
-                    event.button(), event.modifiers());
-            return false;
-        });
-        ScreenMouseEvents.afterMouseScroll(screen).register(
-                (s, mouseX, mouseY, scrollX, scrollY, handled) -> {
-                    if (!active) {
-                        return false;
+        ScreenMouseEvents.allowMouseClick(screen).register((s, event) ->
+                allowPointer(IInputEvent.Kind.POINTER_DOWN, event.x(), event.y(),
+                        event.button(), event.modifiers()));
+        ScreenMouseEvents.allowMouseRelease(screen).register((s, event) ->
+                allowPointer(IInputEvent.Kind.POINTER_UP, event.x(), event.y(),
+                        event.button(), event.modifiers()));
+        ScreenMouseEvents.allowMouseDrag(screen).register((s, event, dx, dy) ->
+                allowPointer(IInputEvent.Kind.POINTER_MOVE, event.x(), event.y(),
+                        event.button(), event.modifiers()));
+        ScreenMouseEvents.allowMouseScroll(screen).register((s, x, y, dx, dy) ->
+                allowPointer(IInputEvent.Kind.WHEEL, x, y, wheelDelta(dy), 0));
+        ScreenKeyboardEvents.allowKeyPress(screen).register((s, event) ->
+                !active || allow(new InputEvent(IInputEvent.Kind.KEY_DOWN, 0f, 0f,
+                        event.key(), event.modifiers(), 0)));
+        ScreenKeyboardEvents.allowKeyRelease(screen).register((s, event) ->
+                !active || allow(new InputEvent(IInputEvent.Kind.KEY_UP, 0f, 0f,
+                        event.key(), event.modifiers(), 0)));
+        ScreenKeyboardEvents.allowCharType(screen).register((s, event) ->
+                !active || allow(new InputEvent(IInputEvent.Kind.CHAR_TYPED, 0f, 0f,
+                        event.codepoint(), 0, event.codepoint())));
+    }
+
+    boolean allow(IInputEvent event) {
+        if (!active) {
+            return true;
+        }
+        if (sink instanceof IInputSink.Routing routing) {
+            boolean consumed = routing.dispatch(event);
+            switch (event.kind()) {
+                case POINTER_DOWN -> consumedButton = consumed ? event.code() : -1;
+                case POINTER_MOVE -> consumed |= consumedButton == event.code();
+                case POINTER_UP -> {
+                    if (consumedButton == event.code()) {
+                        consumedButton = -1;
+                        consumed = true;
                     }
-                    dispatchPointer(IInputEvent.Kind.WHEEL, mouseX, mouseY, wheelDelta(scrollY), 0);
-                    return false;
-                });
-        ScreenKeyboardEvents.afterKeyPress(screen).register((s, event) -> {
-            if (active) {
-                sink.accept(new InputEvent(IInputEvent.Kind.KEY_DOWN, 0f, 0f,
-                        event.key(), event.modifiers(), '\0'));
+                }
+                default -> { }
             }
-        });
-        ScreenKeyboardEvents.afterKeyRelease(screen).register((s, event) -> {
-            if (active) {
-                sink.accept(new InputEvent(IInputEvent.Kind.KEY_UP, 0f, 0f,
-                        event.key(), event.modifiers(), '\0'));
-            }
-        });
-        ScreenKeyboardEvents.afterCharType(screen).register((s, event) -> {
-            if (active) {
-                sink.accept(new InputEvent(IInputEvent.Kind.CHAR_TYPED, 0f, 0f,
-                        event.codepoint(), 0, event.codepoint()));
-            }
-        });
+            return !consumed;
+        }
+        sink.accept(event);
+        return true;
     }
 
     /**
@@ -96,8 +88,19 @@ public final class Fabric26InputBridge {
      * same scale conversion as drag moves so hit-testing stays consistent (issue 19).
      */
     void forwardPointerMove(float x, float y) {
-        if (active) {
-            dispatchPointer(IInputEvent.Kind.POINTER_MOVE, x, y, 0, 0);
+        if (!active) {
+            return;
+        }
+        int previous = OreGuiScale.pushScope(guiScale);
+        try {
+            float localX = OreGuiScale.toOreX(x);
+            float localY = OreGuiScale.toOreY(y);
+            if (passiveMove == null || passiveMove.x() != localX || passiveMove.y() != localY) {
+                passiveMove = new InputEvent(IInputEvent.Kind.POINTER_MOVE, localX, localY, 0, 0, 0);
+            }
+            sink.accept(passiveMove);
+        } finally {
+            OreGuiScale.popScope(previous);
         }
     }
 
@@ -119,10 +122,19 @@ public final class Fabric26InputBridge {
         return refresh;
     }
 
-    private void dispatchPointer(IInputEvent.Kind kind, double x, double y, int code, int modifiers) {
+    private boolean allowPointer(IInputEvent.Kind kind, double x, double y, int code, int modifiers) {
+        if (!active) {
+            return true;
+        }
+        if (kind == IInputEvent.Kind.POINTER_DOWN) {
+            pointerDown = true;
+        } else if (kind == IInputEvent.Kind.POINTER_UP) {
+            pointerDown = false;
+            pointerRefresh = true;
+        }
         int previous = OreGuiScale.pushScope(guiScale);
         try {
-            sink.accept(new InputEvent(kind, OreGuiScale.toOreX((float) x),
+            return allow(new InputEvent(kind, OreGuiScale.toOreX((float) x),
                     OreGuiScale.toOreY((float) y), code, modifiers, '\0'));
         } finally {
             OreGuiScale.popScope(previous);

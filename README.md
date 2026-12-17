@@ -4,8 +4,8 @@ Bedrock OreUI-style UI library for **Minecraft Java Edition 26.2** on Fabric. Cl
 
 ## Features
 
-- 30 controls covering atoms, forms, navigation, overlays, scrolling and game objects.
-- Declarative `SceneBuilder` covering all 30 widgets with token-based styles and inline callbacks; mount with one call (`HiOreHost.mount(screen, scene)`).
+- 32 controls covering atoms, forms, navigation, overlays, scrolling and game objects.
+- Build scenes with `SceneBuilder` and mount them with `HiOreHost.mount(screen, scene)`. Open the cross-mod drawer with `host.openModSwitcher(currentId)`.
 - Generic 3D model preview (`OreModelPreview`) with free orbit, constant-speed auto orbit and a frozen/orthographic mode; optional chrome hiding for model-only rendering; model parsing and PIP submission stay in the consuming adapter.
 - Page layout templates (`PageLayout`): Top Nav, Sidebar, Single Page and Columns — composition factories over existing widgets, not new controls.
 - Variable icon grids (8/16/32) with integer-multiple upscale, nearest-neighbour downsample and per-run submission.
@@ -55,7 +55,7 @@ repositories {
 }
 
 dependencies {
-    modImplementation "dev.hiore:hiore-adapter-262:26.53.62+26.2"
+    modImplementation "dev.hiore:hiore-adapter-262:26.56.79+26.2"
 }
 ```
 
@@ -63,7 +63,7 @@ Non-Loom builds can use `implementation` for compile-time access and must place 
 
 ### Drop-in mod
 
-For drop-in installation, download `hiore-26.53.62+26.2.jar` from GitHub Releases and place it in `mods/`; it bundles the adapter and the four pure-Java modules and is the single source of the library. The showcase mod is published as `HiOreOfficialExample+<short-commit>-26.2.jar` (for example, `HiOreOfficialExample+517e533-26.2.jar`); it is a small add-on that demonstrates all controls and **requires the HiOre drop-in mod above** (it declares a dependency on `hiore` and bundles no modules, so the two never duplicate classes).
+For drop-in installation, download `hiore-26.56.79+26.2.jar` from GitHub Releases and place it in `mods/`; it bundles the adapter and the four pure-Java modules and is the single source of the library. The showcase mod is published as `HiOreOfficialExample+<short-commit>-26.2.jar` (for example, `HiOreOfficialExample+517e533-26.2.jar`); it is a small add-on that demonstrates all controls and **requires the HiOre drop-in mod above** (it declares a dependency on `hiore` and bundles no modules, so the two never duplicate classes).
 
 Declare a scene and mount it onto any screen (one call, centred, input included):
 
@@ -82,9 +82,11 @@ protected void init() {
 
 > Mount once per screen: repeated calls on the same screen reuse the existing host. Both the tick and the remove hook rebind automatically after a window resize. Call `unmount()` explicitly only when you need early or deterministic teardown.
 
-`SceneBuilder` exposes all 30 widgets, token-based sizing and inline callbacks; `OreScene` / `OreCanvas` remain the minimal compile-time facade for third parties that cannot reference the adapter. Business drawing beyond the stock widgets goes through `OreCustomRender` on `OreSurface` — never through `IRenderContext`.
+Use `OreScene` and `OreCanvas` for platform-independent scene construction. For custom drawing, use `OreCustomRender` on `OreSurface`.
 
-`hiore-official-example` renders `HiOreComponentShowcaseScreen` (18 pages, all 30 controls, component names labelled) and `HiOreSceneDemoScreen` (one-call declarative mount). Run with `./gradlew :hiore-official-example:runClient`; `Esc` returns to the title screen and `F8` reopens the showcase.
+**Token-based styling** supports `iconButton(OreIcons.MENU, SizeToken.ICON_LG, action)`, `fitMargin(Space.SM)` and `box(SizeToken, SizeToken, content)`. For a texture button, override `AssetKey.ICON_BUTTON_TEXTURE` in the scene theme with your namespaced PNG path and pass that key in place of the icon. Existing numeric and string signatures remain available.
+
+`hiore-official-example` renders `HiOreComponentShowcaseScreen` (24 pages, 32 controls, component names labelled) and `HiOreSceneDemoScreen` (one-call declarative mount). Run with `./gradlew :hiore-official-example:runClient`; `Esc` returns to the title screen and `F8` reopens the showcase.
 
 ## Build
 
@@ -97,18 +99,7 @@ Requires JDK 25. The Gradle 9.8.2 wrapper is included.
 ./gradlew --no-daemon --console=plain :hiore-official-example:runClient
 ```
 
-## Tests
-
-| Suite | Tests |
-| :--- | :--- |
-| `hiore-core` | 57 |
-| `hiore-layout` | 38 (includes layout budgets, intrinsic height and min-height shrink guards) |
-| `hiore-theme` | 19 |
-| `hiore-components` | 143 |
-| `hiore-adapter-262` | 27 |
-| root (`ArchUnit`) | 27 |
-| `hiore-official-example` | 1 |
-| **Total** | **312** |
+Run `./gradlew check` for architecture, API compatibility, unit and layout budget checks. Each module writes its test report to `build/reports/tests/test/index.html`.
 
 ## License and disclaimer
 

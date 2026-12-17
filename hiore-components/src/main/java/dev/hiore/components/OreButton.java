@@ -22,11 +22,17 @@ public final class OreButton extends OreInteractive {
     private final ControlSize size;
     private IText text;
     private final Runnable action;
+    private final TypeRole fontRole;
+    private LiteralText display;
+    private TextMetrics metrics;
+    private float measuredWidth = Float.NaN;
+    private int generation;
 
     public OreButton(ComponentContext context, ButtonVariant variant, ControlSize size,
                      IText text, Runnable action) {
         super(context);
         this.variant = variant;
+        fontRole = variant == ButtonVariant.HERO ? TypeRole.TITLE : TypeRole.LABEL;
         this.size = size;
         this.text = text;
         this.action = action == null ? () -> {
@@ -36,6 +42,7 @@ public final class OreButton extends OreInteractive {
 
     public void setText(IText text) {
         this.text = text;
+        measuredWidth = Float.NaN;
     }
 
     @Override
@@ -110,9 +117,14 @@ public final class OreButton extends OreInteractive {
     }
 
     @Override
-    public void renderForeground(IRenderContext ctx) {
-        StateStyle state = context.theme().state(variant, state());
-        TypeRole fontRole = variant == ButtonVariant.HERO ? TypeRole.TITLE : TypeRole.LABEL;
+    public void syncFrames() {
+        super.syncFrames();
+        int current = context.textSource().generation();
+        if (bounds().width() == measuredWidth && generation == current) {
+            return;
+        }
+        generation = current;
+        measuredWidth = bounds().width();
         float padding = context.theme().space(Space.XS);
         float maxWidth = Math.max(Border.HAIRLINE.value(), bounds().width() - padding * Border.THICK.value());
         TextMeasure measure = value -> context.textMeasurer()
@@ -121,8 +133,16 @@ public final class OreButton extends OreInteractive {
         if (variant == ButtonVariant.HERO) {
             clipped = asciiOnly(clipped);
         }
-        TextMetrics metrics = context.textMeasurer()
-                .measure(new LiteralText(clipped), fontRole, 0f);
+        display = new LiteralText(clipped);
+        metrics = context.textMeasurer().measure(display, fontRole, 0f);
+    }
+
+    @Override
+    public void renderForeground(IRenderContext ctx) {
+        if (metrics == null) {
+            return;
+        }
+        StateStyle state = context.theme().state(variant, state());
         float x = bounds().x() + (bounds().width() - metrics.width()) * 0.5f;
         int offset = state.offsetY();
         float innerTop = bounds().y() + offset + Border.THICK.value();
@@ -130,10 +150,10 @@ public final class OreButton extends OreInteractive {
                 bounds().y() + bounds().height() - (Border.THICK.value() + Border.HAIRLINE.value()) + offset);
         float y = textCenterY(innerTop, Math.max(Border.HAIRLINE.value(), innerBottom - innerTop), metrics);
         if (variant == ButtonVariant.HERO) {
-            textClipped(ctx, new LiteralText(clipped), x + Border.THICK.value(), y + Border.THICK.value(), fontRole,
+            textClipped(ctx, display, x + Border.THICK.value(), y + Border.THICK.value(), fontRole,
                     ColorRole.TEXT_SHADOW, bounds());
         }
-        textClipped(ctx, new LiteralText(clipped), x, y, fontRole, state.text(), bounds());
+        textClipped(ctx, display, x, y, fontRole, state.text(), bounds());
     }
 
     private static String asciiOnly(String value) {

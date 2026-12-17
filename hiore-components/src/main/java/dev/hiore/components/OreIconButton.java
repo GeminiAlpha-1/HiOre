@@ -2,7 +2,10 @@ package dev.hiore.components;
 
 import dev.hiore.components.platform.IRenderContext;
 import dev.hiore.core.geom.Rect2f;
+import dev.hiore.theme.AssetKey;
 import dev.hiore.theme.ColorRole;
+import dev.hiore.theme.SizeToken;
+import dev.hiore.theme.Space;
 import dev.hiore.theme.SoundRole;
 
 import java.util.Objects;
@@ -17,14 +20,32 @@ public final class OreIconButton extends OreInteractive {
 
     private IconKey iconKey;
     private String textureId;
-    private int iconSize;
+    private final int iconSize;
     private final Runnable action;
     private final Rect2f iconRect = new Rect2f();
     private ColorRole iconColor = ColorRole.ICON_PRIMARY;
     private ColorRole hoverColor = ColorRole.TEXT_PRIMARY;
     private boolean hoverBackgroundVisible = true;
     private boolean active;
-    private float hitPadding = 2f;
+    private float hitPadding = Space.XXS.value();
+
+    public OreIconButton(ComponentContext context, IconKey key, SizeToken size, Runnable action) {
+        this(context, key, context.theme().size(size), action);
+        setHitPadding(Space.XXS);
+    }
+
+    public OreIconButton(ComponentContext context, AssetKey asset, SizeToken size, Runnable action) {
+        this(context, context.theme().asset(asset), context.theme().size(size), action);
+        setHitPadding(Space.XXS);
+    }
+
+    public OreIconButton setTexture(AssetKey asset) {
+        return setTextureId(context.theme().asset(asset));
+    }
+
+    public OreIconButton setHitPadding(Space padding) {
+        return setHitPadding(context.theme().space(padding));
+    }
 
     public OreIconButton(ComponentContext context, IconKey iconKey, int iconSize, Runnable action) {
         super(context);

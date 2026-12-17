@@ -39,11 +39,10 @@ public final class OreFabricScreenHost implements IScreenHost {
     }
 
     private final Screen screen;
-    private final OreTheme theme;
-    private final ITextSource textSource;
+    private final Fabric26RenderContext context;
+    private boolean scenePointer;
     private final RenderCallback callback;
     private final IInputSink inputSink;
-    private final Fabric26GameObjectRenderer gameObjectRenderer;
     private final PassivePointerTracker pointerTracker = new PassivePointerTracker();
     private Fabric26InputBridge inputBridge;
     private int preferredGuiScale;
@@ -54,11 +53,9 @@ public final class OreFabricScreenHost implements IScreenHost {
                                RenderCallback callback, IInputSink inputSink,
                                Fabric26GameObjectRenderer gameObjectRenderer) {
         this.screen = screen;
-        this.theme = theme;
-        this.textSource = textSource;
+        context = new Fabric26RenderContext(null, theme, textSource, gameObjectRenderer);
         this.callback = callback;
         this.inputSink = inputSink;
-        this.gameObjectRenderer = gameObjectRenderer;
     }
 
     @Override
@@ -73,11 +70,22 @@ public final class OreFabricScreenHost implements IScreenHost {
         LOG.info("[hiore] screen host attached to {}", screen.getClass().getSimpleName());
     }
 
+    void managePointerInScene() {
+        scenePointer = true;
+    }
+
     private void bindScreenEvents() {
+        if (!scenePointer) {
+            ScreenEvents.beforeExtract(screen).register((s, extractor, mouseX, mouseY, tickDelta) -> {
+                if (attached) {
+                    dispatchPassivePointer(mouseX, mouseY);
+                }
+            });
+        }
         ScreenEvents.afterBackground(screen).register((s, extractor, mouseX, mouseY, tickDelta) ->
-                render(extractor, RenderLayer.BACKGROUND, tickDelta, mouseX, mouseY));
+                render(extractor, RenderLayer.BACKGROUND, tickDelta));
         ScreenEvents.afterForeground(screen).register((s, extractor, mouseX, mouseY, tickDelta) ->
-                render(extractor, RenderLayer.FOREGROUND, tickDelta, mouseX, mouseY));
+                render(extractor, RenderLayer.FOREGROUND, tickDelta));
         if (inputBridge != null) {
             inputBridge.stop();
         }
@@ -116,20 +124,22 @@ public final class OreFabricScreenHost implements IScreenHost {
         return attached;
     }
 
-    private void render(GuiGraphicsExtractor extractor, RenderLayer layer, float tickDelta,
-                        int mouseX, int mouseY) {
+    private void render(GuiGraphicsExtractor extractor, RenderLayer layer, float tickDelta) {
         if (!attached) {
             return;
         }
-        Fabric26RenderContext context = new Fabric26RenderContext(extractor, theme, textSource,
-                gameObjectRenderer);
-        context.setPartialTick(tickDelta);
+        extract(extractor, layer, tickDelta);
+    }
+
+    void renderHud(GuiGraphicsExtractor extractor, float delta) {
+        extract(extractor, RenderLayer.FOREGROUND, delta);
+    }
+
+    private void extract(GuiGraphicsExtractor extractor, RenderLayer layer, float tickDelta) {
+        context.bind(extractor, tickDelta);
 
         int previousScale = OreGuiScale.pushScope(preferredGuiScale);
         try {
-            if (layer == RenderLayer.BACKGROUND) {
-                dispatchPassivePointer(mouseX, mouseY);
-            }
             context.begin();
             callback.render(context, layer, tickDelta);
         } catch (Throwable throwable) {
@@ -139,6 +149,7 @@ public final class OreFabricScreenHost implements IScreenHost {
                 context.end();
             } finally {
                 OreGuiScale.popScope(previousScale);
+                context.bind(null, 0f);
             }
         }
     }
@@ -147,12 +158,12 @@ public final class OreFabricScreenHost implements IScreenHost {
      * Keeps hover state in sync while no button is held. Vanilla only reports drag moves, so
      * without this the last hovered widget stays highlighted after the pointer leaves (issue 19).
      */
-    private void dispatchPassivePointer(int mouseX, int mouseY) {
+    void dispatchPassivePointer(int mouseX, int mouseY) {
         Fabric26InputBridge bridge = inputBridge;
         if (bridge == null) {
             return;
         }
-        boolean refresh = bridge.consumePointerRefresh();
+        boolean refresh = bridge.consumePointerRefresh() || scenePointer;
         if (pointerTracker.shouldDispatch(mouseX, mouseY, bridge.isPointerDown(), refresh)) {
             bridge.forwardPointerMove(mouseX, mouseY);
         }

@@ -25,7 +25,7 @@ public final class Fabric26TextSource implements ITextSource {
             if (client == null || client.getLanguageManager() == null) {
                 return 0;
             }
-            return client.getLanguageManager().getSelected().hashCode();
+            return client.getLanguageManager().getSelected().hashCode() * 31 + OreFonts.generation();
         } catch (Throwable throwable) {
             return 0;
         }

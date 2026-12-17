@@ -18,6 +18,14 @@ final class Fabric26EditBox extends EditBox {
         return super.preeditUpdated(event);
     }
 
+    @Override
+    public void setFocused(boolean focused) {
+        if (!focused) {
+            preedit = "";
+        }
+        super.setFocused(focused);
+    }
+
     String preedit() {
         return preedit;
     }

@@ -3,6 +3,7 @@ package dev.hiore.adapter262;
 import dev.hiore.components.platform.ITextInputHost;
 import net.minecraft.client.Minecraft;
 
+import net.minecraft.client.gui.components.events.GuiEventListener;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
@@ -11,7 +12,15 @@ import net.minecraft.network.chat.Component;
 public final class Fabric26TextFieldHost implements ITextInputHost {
     private final Fabric26EditBox box;
 
+    private final Screen owner;
+    private GuiEventListener previous;
+
     public Fabric26TextFieldHost(int maxLength) {
+        this(Minecraft.getInstance().gui.screen(), maxLength);
+    }
+
+    Fabric26TextFieldHost(Screen owner, int maxLength) {
+        this.owner = owner;
         this.box = new Fabric26EditBox(0, 0, 100, 20, Component.empty());
         this.box.setBordered(false);
         this.box.setCanLoseFocus(true);
@@ -47,20 +56,23 @@ public final class Fabric26TextFieldHost implements ITextInputHost {
     @Override
     public void setFocused(boolean focused) {
         box.setFocused(focused);
-        Screen screen = screen();
+        Screen screen = owner;
         if (screen == null) {
             return;
         }
         if (focused) {
             ensureScreenFocus();
         } else if (screen.getFocused() == box) {
-            screen.setFocused(null);
+            screen.setFocused(previous != null && screen.children().contains(previous) ? previous : null);
+        }
+        if (!focused) {
+            previous = null;
         }
     }
 
     @Override
     public boolean nativeFocused() {
-        Screen screen = screen();
+        Screen screen = owner;
         return box.isFocused() && screen != null && screen.getFocused() == box;
     }
 
@@ -89,13 +101,10 @@ public final class Fabric26TextFieldHost implements ITextInputHost {
         return box.preedit();
     }
 
-    private static Screen screen() {
-        return Minecraft.getInstance().gui.screen();
-    }
-
     private void ensureScreenFocus() {
-        Screen screen = screen();
+        Screen screen = owner;
         if (screen != null && screen.getFocused() != box) {
+            previous = screen.getFocused();
             screen.setFocused(box);
         }
     }

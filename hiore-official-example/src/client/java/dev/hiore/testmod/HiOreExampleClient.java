@@ -30,6 +30,7 @@ public final class HiOreExampleClient implements ClientModInitializer {
     private static final boolean RESIZE_TEST = Boolean.parseBoolean(System.getProperty("hiore.resizeTest", "false"));
     private static final boolean PAGES = Boolean.parseBoolean(System.getProperty("hiore.pages", "false"));
     private static final boolean DUAL_HOST = Boolean.parseBoolean(System.getProperty("hiore.dualHost", "false"));
+    private static final boolean ACCEPTANCE = Boolean.parseBoolean(System.getProperty("hiore.acceptance", "false"));
 
     private int ticks;
     private int stopAt = -1;
@@ -39,6 +40,8 @@ public final class HiOreExampleClient implements ClientModInitializer {
     private boolean galleryOpened;
     private boolean showcaseKeyDown;
     private int resizeStep;
+    private int initialWidth;
+    private int initialHeight;
     private int dualStep;
     private int pageShot;
     private int pagesNextTick = -1;
@@ -58,6 +61,9 @@ public final class HiOreExampleClient implements ClientModInitializer {
                 if (WORLD) {
                     openSmokeWorld(client, client.gui.screen());
                     LOG.info("[hiore] smoke world requested");
+                } else if (ACCEPTANCE) {
+                    client.gui.setScreen(new HiOreAcceptanceScreen());
+                    LOG.info("[hiore] manual acceptance opened");
                 } else if (SMOKE) {
                     if (SCENE) {
                         client.gui.setScreen(new HiOreSceneDemoScreen());
@@ -84,7 +90,7 @@ public final class HiOreExampleClient implements ClientModInitializer {
                         : V2 ? new HiOreV2GalleryScreen() : new HiOreGalleryScreen());
                 LOG.info("[hiore] {} screen opened in world",
                         SCENE ? "scene demo" : useShowcase ? "showcase" : V2 ? "v2 gallery" : "gallery");
-                if (SMOKE) {
+                if (SMOKE && !ACCEPTANCE) {
                     captureAt = ticks + 20;
                     stopAt = captureAt + 40;
                 }
@@ -97,6 +103,9 @@ public final class HiOreExampleClient implements ClientModInitializer {
             }
             if (client.gui.screen() instanceof HiOreComponentShowcaseScreen showcase) {
                 showcase.tickFrame();
+            }
+            if (ACCEPTANCE && client.gui.screen() instanceof HiOreAcceptanceScreen acceptance) {
+                acceptance.tickAcceptance(client);
             }
             if (PAGES && client.gui.screen() instanceof HiOreComponentShowcaseScreen showcase) {
                 if (pagesNextTick < 0) {
@@ -120,6 +129,8 @@ public final class HiOreExampleClient implements ClientModInitializer {
                     || client.gui.screen() instanceof HiOreSceneDemoScreen
                     || (resizeStep >= 8 && client.gui.screen() instanceof TitleScreen))) {
                 if (resizeStep == 0 && ticks >= 60) {
+                    initialWidth = client.getWindow().getWidth();
+                    initialHeight = client.getWindow().getHeight();
                     resizeStep = 1;
                     LOG.info("[hiore] resize test maximize");
                     GLFW.glfwMaximizeWindow(client.getWindow().handle());
@@ -158,8 +169,13 @@ public final class HiOreExampleClient implements ClientModInitializer {
                     client.gui.setScreen(new HiOreSceneDemoScreen());
                 } else if (resizeStep == 9 && ticks >= 700) {
                     resizeStep = 10;
-                    LOG.info("[hiore] resize test resize/close/reopen done; stopping");
-                    client.stop();
+                    if (SMOKE) {
+                        LOG.info("[hiore] resize test resize/close/reopen done; stopping");
+                        client.stop();
+                    } else {
+                        GLFW.glfwSetWindowSize(client.getWindow().handle(), initialWidth, initialHeight);
+                        LOG.info("[hiore] resize test complete, ready for manual testing");
+                    }
                 }
             }
             if (DUAL_HOST && client.gui.screen() instanceof HiOreSceneDemoScreen) {
@@ -181,8 +197,9 @@ public final class HiOreExampleClient implements ClientModInitializer {
             }
             boolean showcaseKey = InputConstants.isKeyDown(client.getWindow(), InputConstants.KEY_F8);
             if (showcaseKey && !showcaseKeyDown && client.gui.screen() instanceof TitleScreen) {
-                client.gui.setScreen(new HiOreComponentShowcaseScreen());
-                LOG.info("[hiore] showcase screen reopened");
+                client.gui.setScreen(ACCEPTANCE ? new HiOreAcceptanceScreen()
+                        : RESIZE_TEST ? new HiOreSceneDemoScreen() : new HiOreComponentShowcaseScreen());
+                LOG.info("[hiore] example screen reopened");
             }
             showcaseKeyDown = showcaseKey;
             boolean shotReady = !(client.gui.screen() instanceof HiOreGalleryScreen pendingGallery)

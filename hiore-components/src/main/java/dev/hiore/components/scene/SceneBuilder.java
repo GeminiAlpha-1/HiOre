@@ -59,11 +59,14 @@ import dev.hiore.components.SurfaceVariant;
 import dev.hiore.components.ToastSeverity;
 import dev.hiore.components.TooltipPlacement;
 import dev.hiore.components.layout.OreLayoutGroup;
+import dev.hiore.components.platform.IGameObjectRenderer.IEntityHandle;
+import dev.hiore.components.platform.IGameObjectRenderer.IFluidHandle;
 import dev.hiore.components.platform.IGameObjectRenderer.IItemHandle;
 import dev.hiore.components.platform.IModelPreviewHandle;
 import dev.hiore.components.platform.IText;
 import dev.hiore.layout.LayoutStyle;
 
+import dev.hiore.theme.AssetKey;
 import dev.hiore.theme.ButtonVariant;
 import dev.hiore.theme.OreTheme;
 import dev.hiore.theme.OreTokens;
@@ -77,7 +80,7 @@ import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 /**
- * Token-based declarative builder covering all 30 widgets. Inline callbacks are declared next to the
+ * Declarative builder for controls and layout containers. Inline callbacks are declared next to the
  * widget, so a working screen fits in a handful of lines (P26-2 / ADR-26).
  */
 public final class SceneBuilder implements OreScene {
@@ -96,7 +99,8 @@ public final class SceneBuilder implements OreScene {
     private FitPolicy fitPolicy = FitPolicy.NONE;
     private float minFitScale = 0.25f;
     private float maxFitScale = 1.0f;
-    private float fitMargin = 8f;
+    private float fitMargin = Space.SM.value();
+    private Space marginToken;
     private int preferredGuiScale;
 
     private SceneBuilder(float width, float height) {
@@ -169,7 +173,13 @@ public final class SceneBuilder implements OreScene {
         return this;
     }
 
+    public SceneBuilder fitMargin(Space margin) {
+        marginToken = java.util.Objects.requireNonNull(margin);
+        return this;
+    }
+
     public SceneBuilder fitMargin(float margin) {
+        marginToken = null;
         this.fitMargin = Math.max(0f, margin);
         return this;
     }
@@ -201,7 +211,8 @@ public final class SceneBuilder implements OreScene {
 
     public SceneModel build() {
         return new SceneModel(width, height, theme, padding, gap, entries,
-                fitPolicy, minFitScale, maxFitScale, fitMargin, preferredGuiScale);
+                fitPolicy, minFitScale, maxFitScale, marginToken == null ? fitMargin : theme.space(marginToken),
+                preferredGuiScale);
     }
 
     @Override
@@ -242,6 +253,14 @@ public final class SceneBuilder implements OreScene {
 
     public SceneBuilder icon(IconKey key, SizeToken size) {
         return add(ctx -> new OreIcon(ctx, key, size));
+    }
+
+    public SceneBuilder iconButton(IconKey key, SizeToken size, Runnable action) {
+        return add(ctx -> new OreIconButton(ctx, key, size, action));
+    }
+
+    public SceneBuilder iconButton(AssetKey asset, SizeToken size, Runnable action) {
+        return add(ctx -> new OreIconButton(ctx, asset, size, action));
     }
 
     public SceneBuilder iconButton(IconKey key, int size, Runnable action) {
@@ -304,10 +323,18 @@ public final class SceneBuilder implements OreScene {
      * {@link Float#NaN} to size automatically from content.
      */
     public SceneBuilder box(float width, float height, SceneBuilder content) {
+        return boxFactory((box, tokens) -> box.style().width(width).height(height), content);
+    }
+
+    public SceneBuilder box(SizeToken width, SizeToken height, SceneBuilder content) {
+        return boxFactory((box, tokens) -> box.style().width(tokens.size(width)).height(tokens.size(height)), content);
+    }
+
+    private SceneBuilder boxFactory(java.util.function.BiConsumer<OreBox, OreTheme> configure, SceneBuilder content) {
         SceneModel inner = content.build();
         return add(ctx -> {
             OreBox box = new OreBox(ctx);
-            box.style().width(width).height(height);
+            configure.accept(box, ctx.theme());
             inner.addTo(box, ctx);
             return box;
         });
@@ -531,38 +558,63 @@ public final class SceneBuilder implements OreScene {
 
     public SceneBuilder itemSlot(SlotStyle style, int count, boolean damageable, int durability,
                                  int durabilityMax) {
+        return itemSlot(style, SceneItems.item(count, damageable, durability, durabilityMax));
+    }
+
+    public SceneBuilder itemSlot(IItemHandle item) {
+        return itemSlot(SlotStyle.STANDARD_18, item);
+    }
+
+    public SceneBuilder itemSlot(SlotStyle style, IItemHandle item) {
         return add(ctx -> {
             OreItemSlot slot = new OreItemSlot(ctx, style);
-            slot.setItem(SceneItems.item(count, damageable, durability, durabilityMax));
+            slot.setItem(item);
             return slot;
         });
     }
 
     @Override
     public SceneBuilder itemGrid(int columns, int... counts) {
-        int[] copy = counts.clone();
+        List<IItemHandle> items = new ArrayList<>(counts.length);
+        for (int count : counts) {
+            items.add(SceneItems.item(count));
+        }
+        return itemGrid(columns, items);
+    }
+
+    /** Snapshot the grid order, retaining live handles and null slots. */
+    public SceneBuilder itemGrid(int columns, List<? extends IItemHandle> items) {
+        List<IItemHandle> copy = new ArrayList<>(items);
         return add(ctx -> {
             OreItemGrid grid = new OreItemGrid(ctx, Math.max(1, columns));
-            List<IItemHandle> items = new ArrayList<>(copy.length);
-            for (int count : copy) {
-                items.add(SceneItems.item(count));
-            }
-            grid.setItems(items);
+            grid.setItems(copy);
             return grid;
         });
     }
 
     public SceneBuilder fluidSlot(float level) {
+        return fluidSlot(SceneItems.fluid(), level);
+    }
+
+    public SceneBuilder fluidSlot(IFluidHandle fluid, float level) {
         return add(ctx -> {
             OreFluidSlot slot = new OreFluidSlot(ctx);
-            slot.setFluid(SceneItems.fluid());
+            slot.setFluid(fluid);
             slot.setLevel(level);
             return slot;
         });
     }
 
     public SceneBuilder entityPreview() {
-        return add(ctx -> new OreEntityPreview(ctx));
+        return entityPreview(null);
+    }
+
+    public SceneBuilder entityPreview(IEntityHandle entity) {
+        return add(ctx -> {
+            OreEntityPreview preview = new OreEntityPreview(ctx);
+            preview.setEntity(entity);
+            return preview;
+        });
     }
 
     public SceneBuilder modelPreview() {

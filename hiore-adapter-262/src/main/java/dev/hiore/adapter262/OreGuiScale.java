@@ -44,7 +44,7 @@ public final class OreGuiScale {
         if (scale > SYNC) {
             SCOPED.set(scale);
         } else {
-            SCOPED.remove();
+            SCOPED.set(SYNC);
         }
         return previous;
     }
@@ -53,7 +53,7 @@ public final class OreGuiScale {
         if (previous > SYNC) {
             SCOPED.set(previous);
         } else {
-            SCOPED.remove();
+            SCOPED.set(SYNC);
         }
     }
 
